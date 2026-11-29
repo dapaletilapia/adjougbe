@@ -179,7 +179,7 @@ function Orders() {
   const [retry, setRetry] = useState(false)
   const [method, setMethod] = useState('orange_money')
   if (loading) return <Spinner />
-  if (!data?.length) return <Empty title="Aucune commande" action={<Link to="/boutique" className="btn btn-primary">Voir les œuvres</Link>} />
+  if (!data?.length) return <Empty icon="receipt" title="Aucune commande" action={<Link to="/boutique" className="btn btn-primary">Voir les œuvres</Link>} />
   const o = data.find((x) => x.reference === sel) ?? data[0]
   const coversOf = (order: any) => order.items.flatMap((i: any) => i.work_slug ? (works.data ?? []).filter((w) => w.slug === i.work_slug)
     : ((bundles.data ?? []).find((b) => b.title === i.label)?.works ?? []))
@@ -242,7 +242,7 @@ function MyTrainings() {
   const { data, loading, reload } = useApi<any[]>('/api/trainings/mine/')
   const [tab, setTab] = useState<'next' | 'past'>('next')
   if (loading) return <Spinner />
-  if (!data?.length) return <Empty title="Aucune formation" action={<Link to="/formations" className="btn btn-primary">Voir les formations</Link>} />
+  if (!data?.length) return <Empty icon="graduation-cap" title="Aucune formation" action={<Link to="/formations" className="btn btn-primary">Voir les formations</Link>} />
   const now = Date.now()
   const active = data.filter((e) => e.status !== 'cancelled')
   const next = active.filter((e) => new Date(e.session.ends_at ?? e.session.starts_at).getTime() >= now)

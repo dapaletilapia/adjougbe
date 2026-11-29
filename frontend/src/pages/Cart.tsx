@@ -110,7 +110,7 @@ export function Checkout() {
   if (!cart.items.length)
     return (
       <div className="container-x py-16">
-        <Empty title="Votre panier est vide" action={<Link to="/boutique" className="btn btn-primary">Voir les œuvres</Link>}>
+        <Empty icon="shopping-bag" title="Votre panier est vide" action={<Link to="/boutique" className="btn btn-primary">Voir les œuvres</Link>}>
           Choisissez un livre ou un pack, puis revenez ici pour payer en Mobile Money ou par carte.
         </Empty>
       </div>
@@ -230,7 +230,7 @@ export default function Cart() {
   if (!cart.items.length)
     return (
       <div className="container-x py-16">
-        <Empty title="Votre panier est vide" action={<Link to="/boutique" className="btn btn-primary">Voir les œuvres</Link>}>
+        <Empty icon="shopping-bag" title="Votre panier est vide" action={<Link to="/boutique" className="btn btn-primary">Voir les œuvres</Link>}>
           Choisissez un livre ou un pack, puis payez en Mobile Money ou par carte.
         </Empty>
       </div>

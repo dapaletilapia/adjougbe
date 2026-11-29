@@ -62,17 +62,23 @@ def search(request):
         Q(title__icontains=q) | Q(summary__icontains=q) | Q(theme__icontains=q))[:10]
 
     def snippet(text):
-        text = re.sub(r"<[^>]+>", " ", text or "")
+        """Extrait autour du mot cherché, coupé sur des mots entiers (jamais « avec l »)."""
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text or "")).strip()
         i = text.lower().find(q.lower())
-        if i < 0:
-            return text[:140]
-        return ("…" if i > 50 else "") + text[max(0, i - 50):i + 90].strip() + "…"
+        start, end = (0, 140) if i < 0 else (max(0, i - 50), i + 90)
+        if start > 0:
+            sp = text.find(" ", start)
+            start = sp + 1 if 0 <= sp < i else start
+        if end < len(text):
+            sp = text.rfind(" ", start, end)
+            end = sp if sp > max(start, i + len(q)) else end
+        return ("…" if start > 0 else "") + text[start:end].strip(" ,;:") + ("…" if end < len(text) else "")
 
     from django.utils import timezone
     now = timezone.now()
     return Response({
         "q": q,
-        "works": [{"slug": w.slug, "title": w.title, "subtitle": w.subtitle, "cover_color": w.cover_color, "kind": w.kind,
+        "works": [{"slug": w.slug, "title": w.title, "subtitle": w.subtitle, "cover": w.cover.url if w.cover else None, "cover_color": w.cover_color, "kind": w.kind,
                    "access_mode": w.access_mode, "price_xof": w.current_price_xof, "sections_count": w.sections.count(),
                    "snippet": snippet(w.summary)} for w in works],
         "posts": [{"slug": p.slug, "title": p.title, "kind": p.kind, "quote": p.quote,

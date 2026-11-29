@@ -54,15 +54,17 @@ const KIND_STYLE: Record<string, [string, string]> = {
 }
 
 /** Bannière d'un article : son image, ou un visuel généré aux couleurs de la rubrique (jamais de carte sans visuel). */
-export function PostBanner({ p, size = 'card', className = '', plain = false }: { p: any; size?: 'card' | 'lead' | 'hero'; className?: string; plain?: boolean }) {
+export function PostBanner({ p, size = 'card', className = '', plain = false }: { p: any; size?: 'thumb' | 'card' | 'lead' | 'hero'; className?: string; plain?: boolean }) {
   const [bg, icon] = KIND_STYLE[p.kind] ?? KIND_STYLE.article
   if (p.cover) return <img src={p.cover} alt="" className={`h-full w-full object-cover ${className}`} loading={size === 'hero' ? 'eager' : 'lazy'} />
   const quote = p.kind === 'punchline' && p.quote
   return (
     <div className={`relative flex h-full w-full flex-col justify-end overflow-hidden text-white ${className}`} style={{ background: bg }}>
-      <span className="pointer-events-none absolute inset-0 opacity-[.06]" style={{ backgroundImage: 'url(/mark-mono.svg)', backgroundSize: size === 'card' ? '64px 64px' : '92px 92px' }} />
-      <img src="/mark-mono.svg" alt="" className="pointer-events-none absolute -top-8 -right-8 h-40 w-40 opacity-[.1] md:h-56 md:w-56" />
-      {plain ? null : quote ? (
+      <span className="pointer-events-none absolute inset-0 opacity-[.06]" style={{ backgroundImage: 'url(/mark-mono.svg)', backgroundSize: size === 'card' || size === 'thumb' ? '64px 64px' : '92px 92px' }} />
+      <img src="/mark-mono.svg" alt="" className={`pointer-events-none absolute opacity-[.1] ${size === 'thumb' ? '-top-4 -right-4 h-16 w-16' : '-top-8 -right-8 h-40 w-40 md:h-56 md:w-56'}`} />
+      {plain ? null : size === 'thumb' ? (
+        <span className="relative m-auto grid h-9 w-9 place-items-center rounded-xl bg-white/15 text-base backdrop-blur-sm"><Icon name={icon} /></span>
+      ) : quote ? (
         <p className={`relative p-6 leading-snug font-semibold ${size === 'card' ? 'line-clamp-4 text-[19px]' : 'text-[24px] md:p-10 md:text-[28px]'}`}>« {p.quote} »</p>
       ) : (
         <span className={`relative m-6 grid place-items-center rounded-2xl bg-white/15 backdrop-blur-sm ${size === 'card' ? 'h-12 w-12 text-xl' : 'h-16 w-16 text-2xl md:m-10'}`}><Icon name={icon} /></span>

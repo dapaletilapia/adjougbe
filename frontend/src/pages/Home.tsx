@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { PostBanner } from '../components/ArticleBanner'
 import { ShareButton } from '../components/Share'
 import { PunchlinePopup } from '../components/PunchlinePopup'
 import { Icon, Spinner, Stars, WorkCover } from '../components/ui'
@@ -9,13 +10,27 @@ import { useApi, useTitle } from '../lib/hooks'
 
 const nf = new Intl.NumberFormat('fr-FR')
 
+/** Portrait détouré fondu dans le hero. /auteur-hero-accueil.webp est une version étalonnée de
+ *  /auteur-hero.webp (lumière bleue du décor sur la droite et le bas, reflet clair à gauche, bas fondu).
+ *  Le halo et l'ombre au sol posent la silhouette sur le fond. */
+function HeroPortrait({ onError }: { onError: () => void }) {
+  return (
+    <div className="absolute right-[3%] bottom-[40px] aspect-[783/1100] h-[86%] xl:right-[8%]">
+      <span className="absolute inset-x-[-18%] top-[-6%] h-[70%] rounded-full" style={{ background: 'radial-gradient(closest-side,rgba(120,190,255,.5),rgba(63,162,255,.15) 55%,transparent)' }} />
+      <span className="absolute inset-x-[4%] bottom-[4%] h-[14%] rounded-[50%] blur-2xl" style={{ background: 'rgba(4,28,92,.5)' }} />
+      <img src="/auteur-hero-accueil.webp" alt="Adjougbe" onError={onError} className="relative h-full w-full"
+        style={{ filter: 'drop-shadow(0 24px 40px rgba(4,28,92,.4))' }} />
+    </div>
+  )
+}
+
 /** Photo de l'auteur : /auteur-hero.webp (dossier public). En son absence, on montre les livres. */
 function AuthorOrBooks({ works, variant }: { works: any[]; variant: 'hero' | 'circle' }) {
   const [missing, setMissing] = useState(false)
   if (!missing)
     return (
-      <img src="/auteur-hero.webp" alt="Adjougbe" onError={() => setMissing(true)}
-        className={variant === 'hero' ? 'absolute right-[3%] bottom-[120px] h-[78%] w-auto max-w-none xl:right-[8%]' : 'absolute bottom-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2'} />
+      variant === 'hero' ? <HeroPortrait onError={() => setMissing(true)} />
+        : <img src="/auteur-hero.webp" alt="Adjougbe" onError={() => setMissing(true)} className="absolute bottom-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2" />
     )
   const three = works.slice(0, 3)
   return (
@@ -84,11 +99,11 @@ export default function Home() {
             )}
           </div>
         </div>
-        <div className="pointer-events-none absolute right-[-25%] -bottom-[410px] left-[-25%] h-[560px] rounded-[50%] bg-[var(--bg)] shadow-[0_-20px_60px_-20px_rgba(4,28,92,.35)]" />
+        <div className="pointer-events-none absolute right-[-90%] -bottom-[470px] left-[-90%] h-[560px] rounded-[50%] md:right-[-25%] md:-bottom-[410px] md:left-[-25%] bg-[var(--bg)] shadow-[0_-20px_60px_-20px_rgba(4,28,92,.35)]" />
       </section>
 
       {/* Trois services */}
-      <section className="container-x relative -mt-[120px] text-center md:-mt-[90px]">
+      <section className="container-x relative -mt-[60px] text-center md:-mt-[90px]">
         <h2 className="text-[30px] md:text-[38px]">Lire, apprendre, grandir</h2>
         <p className="mx-auto mt-3 max-w-[560px] text-[15px] leading-[1.7] text-muted">Tout l'univers d'Adjougbe au même endroit : des livres, des formations et un carnet pour avancer chaque semaine.</p>
         <div className="mt-12 grid gap-7 md:grid-cols-3">
@@ -255,12 +270,12 @@ export default function Home() {
       <section className="container-x mt-24 mb-24 grid gap-10 lg:grid-cols-2">
         {data.posts.length > 0 && (
           <div>
-            <div className="mb-5 flex items-end justify-between"><h2 className="text-[26px]">Du côté du blog</h2><Link to="/blog" className="text-sm font-semibold text-blue">Tous les articles →</Link></div>
+            <div className="mb-5 flex items-end justify-between gap-4"><h2 className="text-[26px]">Du côté du blog</h2><Link to="/blog" className="shrink-0 text-sm font-semibold whitespace-nowrap text-blue">Tous les articles →</Link></div>
             <ul className="grid gap-3">
               {data.posts.slice(0, 3).map((post: any) => (
                 <li key={post.id}>
                   <Link to={`/blog/${post.slug}`} className="card flex items-center gap-4 p-4 hover:ring-2 hover:ring-blue-tint">
-                    {post.cover ? <img src={post.cover} alt="" className="h-16 w-20 rounded-lg object-cover" /> : <span className="hero-grad grid h-16 w-20 shrink-0 place-items-center rounded-lg text-white"><Icon name="document" /></span>}
+                    <span className="h-16 w-20 shrink-0 overflow-hidden rounded-lg"><PostBanner p={post} size="thumb" /></span>
                     <span className="min-w-0"><span className="text-xs font-semibold text-orange">{post.category?.name ?? post.kind_label}</span><b className="block truncate">{post.title}</b><span className="text-xs text-muted">{dateFr(post.published_at)}</span></span>
                   </Link>
                 </li>
@@ -270,7 +285,7 @@ export default function Home() {
         )}
         {data.sessions.length > 0 && (
           <div>
-            <div className="mb-5 flex items-end justify-between"><h2 className="text-[26px]">Prochaines formations</h2><Link to="/formations" className="text-sm font-semibold text-blue">Toutes →</Link></div>
+            <div className="mb-5 flex items-end justify-between gap-4"><h2 className="text-[26px]">Prochaines formations</h2><Link to="/formations" className="shrink-0 text-sm font-semibold whitespace-nowrap text-blue">Toutes →</Link></div>
             <ul className="grid gap-3">
               {data.sessions.map((s: any) => (
                 <li key={s.id}>

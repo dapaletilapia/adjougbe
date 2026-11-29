@@ -28,7 +28,7 @@ export default function Library() {
         <Link to="/compte/securite" className="rounded-full bg-[var(--card)] px-4 py-2.5 text-[14px] shadow-[0_10px_20px_-16px_rgba(4,28,92,.5)]">Appareils : <b>{devices.data?.length ?? '…'} / 2</b></Link>
       </div>
       {loading ? <Spinner /> : !items.length ? (
-        <div className="mt-8"><Empty title="Aucun livre pour l'instant" action={<Link to="/boutique" className="btn btn-primary">Découvrir les œuvres</Link>}>Les livres achetés ou offerts apparaissent ici, prêts à lire.</Empty></div>
+        <div className="mt-8"><Empty icon="book-alt" title="Aucun livre pour l'instant" action={<Link to="/boutique" className="btn btn-primary">Découvrir les œuvres</Link>}>Les livres achetés ou offerts apparaissent ici, prêts à lire.</Empty></div>
       ) : (
         <>
           {last && (
@@ -107,7 +107,7 @@ export function AccessForm() {
         <div className="pointer-events-none absolute inset-0 opacity-[.045]" style={{ backgroundImage: 'url(/mark-mono.svg)', backgroundSize: '92px 92px' }} />
         <span className="relative rounded-md bg-orange px-3.5 py-1.5 text-xs font-semibold">Œuvre offerte</span>
         <div className="relative mt-8 w-[200px] shadow-[20px_30px_50px_-14px_rgba(4,28,92,.8)] md:w-[240px]" style={{ transform: 'perspective(1000px) rotateY(-14deg)' }}>
-          <WorkCover work={{ title: w.title, access_mode: 'free_form', cover_color: '#0E0F13' }} />
+          <WorkCover work={{ title: w.title, cover: w.cover, access_mode: 'free_form', cover_color: '#0E0F13' }} />
         </div>
         <p className="relative mt-9 max-w-[340px] text-[22px] leading-snug font-semibold">Offerte contre trois minutes de votre temps.</p>
       </div>

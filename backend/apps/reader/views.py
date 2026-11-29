@@ -114,7 +114,7 @@ def toc(request, slug):
     _, reason = can_read(request.user, sections[-1]) if sections else (False, "empty")
     return Response({
         "work": {"id": work.pk, "slug": work.slug, "title": work.title, "unit_label": work.unit_label,
-                 "price_xof": work.current_price_xof, "kind": work.kind, "cover_color": work.cover_color,
+                 "price_xof": work.current_price_xof, "kind": work.kind, "cover": work.cover.url if work.cover else None, "cover_color": work.cover_color,
                  "access_mode": work.access_mode, "edition": work.edition,
                  "access_form": work.access_form.slug if work.access_form else None},
         "full_access": reason in ("owned", "staff", "extract"),

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { PostBanner } from '../components/ArticleBanner'
 import { DynamicForm } from '../components/DynamicForm'
 import { FilterBar } from '../components/FilterBar'
 import { PageHero } from '../components/PageHero'
@@ -52,13 +53,6 @@ export function CmsPage({ pageKey, title }: { pageKey: string; title: string }) 
   )
 }
 
-const SEMIO: [string, string, string][] = [
-  ['A', 'La lettre A', 'Symbole d\u2019identité.'],
-  ['crown', 'La couronne', 'Grandeur et excellence.'],
-  ['pencil', 'Le crayon', 'Humilité, apprendre par l\u2019erreur.'],
-  ['users', 'L\u2019amitié', 'Solidarité et relations humaines.'],
-]
-
 /** « Inviter Adjougbe » : la page contact étant masquée, la demande part sur WhatsApp (ou par e-mail à défaut). */
 function InviteLink({ className }: { className: string }) {
   const { data } = useSettings<{ contact_email: string; whatsapp_number: string }>()
@@ -98,7 +92,7 @@ function Expertise() {
   )
 }
 
-/** À propos (maquette 11g) : biographie éditable dans le Studio + sémiologie du logo. */
+/** À propos (maquette 11g) : biographie éditable dans le Studio + domaines d'intervention. */
 function About({ html, loading }: { html?: string; loading: boolean }) {
   const { data } = useApi('/api/blog/home/')
   const st = data?.stats
@@ -116,43 +110,29 @@ function About({ html, loading }: { html?: string; loading: boolean }) {
             <figcaption className="p-5">
               <b className="block text-[19px]">Adjougbe</b>
               <span className="text-[14.5px] text-muted">Auteur et formateur · Abidjan</span>
-              {st && (
-                <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 text-center">
-                  {([[st.series, 'séries'], [st.readers, 'lecteurs'], [st.trainings, 'formations']] as [number, string][]).map(([n, l]) => (
-                    <div key={l}><dd className="text-[20px] font-bold text-blue">{Number(n).toLocaleString('fr-FR')}</dd><dt className="text-[13px] text-muted">{l}</dt></div>
-                  ))}
-                </dl>
-              )}
+              {/* Chiffres affichés seulement quand ils parlent (pas de « 0 formation » ni de « 1 lecteur »). */}
+              {(() => {
+                const kpis = ([[st?.series, 'série', 1], [st?.readers, 'lecteur', 20], [st?.trainings, 'formation', 1]] as [number, string, number][])
+                  .filter(([n, , min]) => Number(n) >= min)
+                if (!kpis.length) return null
+                return (
+                  <dl className="mt-4 flex justify-around gap-2 border-t border-line pt-4 text-center">
+                    {kpis.map(([n, l]) => (
+                      <div key={l} className="flex flex-col-reverse"><dt className="text-[13px] text-muted">{l}{n > 1 ? 's' : ''}</dt><dd className="text-[20px] font-bold text-blue">{Number(n).toLocaleString('fr-FR')}</dd></div>
+                    ))}
+                  </dl>
+                )
+              })()}
             </figcaption>
           </figure>
         </aside>
         <div className="max-w-[680px]">
           <h2 className="text-[28px] md:text-[32px]">Son histoire</h2>
           {loading ? <Spinner /> : <div className="prose-adj about-prose mt-5" dangerouslySetInnerHTML={{ __html: (html ?? '').replace(/^<h2>[^<]*<\/h2>/, '') }} />}
-          <InviteLink className="btn btn-blue mt-8" />
+          <InviteLink className="btn btn-primary mt-8 shadow-orange" />
         </div>
       </section>
       {!loading && <Expertise />}
-      <section className="bg-paper py-20">
-        <div className="container-x grid items-center gap-12 lg:grid-cols-[auto_1fr]">
-          <div className="hero-grad relative mx-auto grid h-64 w-64 place-items-center rounded-[28px] shadow-[0_30px_60px_-24px_rgba(4,28,92,.7)]">
-            <img src="/mark-mono.svg" alt="" className="h-40 w-40" style={{ filter: 'none' }} />
-          </div>
-          <div>
-            <div className="kicker">Sémiologie du logo</div>
-            <h2 className="mt-2 text-[30px]">A = Crayon + Couronne + Amitié. <span className="text-blue">Ohene.</span></h2>
-            <p className="mt-3 max-w-2xl text-muted">Le symbole africain Ohene évoque le leadership et la responsabilité. Le logo porte des valeurs d'excellence, d'humilité, de leadership et d'entraide, au service de la réussite individuelle et collective.</p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              {SEMIO.map(([i, t, d]) => (
-                <div key={t} className="card flex items-center gap-3 p-4">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-orange-tint text-lg font-bold text-orange">{i.length === 1 ? i : <Icon name={i} />}</span>
-                  <span><b className="block text-sm">{t}</b><span className="text-sm text-muted">{d}</span></span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
     </>
   )
 }
@@ -321,7 +301,7 @@ export function Search() {
               {show('posts') && data.posts.map((p: any) => (
                 <li key={p.slug}>
                   <Link to={`/blog/${p.slug}`} className="card flex items-center gap-5 p-5 hover:ring-2 hover:ring-blue-tint">
-                    {p.cover ? <img src={p.cover} alt="" className="h-20 w-[120px] shrink-0 rounded-[10px] object-cover" /> : <span className="hero-grad grid h-20 w-[120px] shrink-0 place-items-center rounded-[10px] text-xl text-white">«</span>}
+                    <span className="h-20 w-[120px] shrink-0 overflow-hidden rounded-[10px]"><PostBanner p={p} size="thumb" /></span>
                     <div className="min-w-0 flex-1"><span className="text-xs font-semibold text-orange uppercase">Article · {p.category}</span><b className="mt-1 block text-lg">{mark(p.kind === 'punchline' ? `« ${p.quote} »` : p.title, q)}</b>{p.kind !== 'punchline' && <p className="mt-1 line-clamp-1 text-sm text-muted">{mark(p.snippet, q)}</p>}</div>
                     <span className="text-sm font-semibold text-blue">Lire →</span>
                   </Link>

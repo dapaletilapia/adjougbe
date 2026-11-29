@@ -49,7 +49,7 @@ export default function Blog() {
           search={{ id: 'blog-q', value: search, onChange: setSearch, onSubmit: () => upd('q', search), placeholder: 'Rechercher un article' }} />
       </div>
       <div className="container-x mt-8 pb-24 md:mt-10">
-        {loading ? <Spinner /> : !posts.length ? <Empty title="Rien trouvé">Essayez une autre rubrique ou un autre mot.</Empty> : (
+        {loading ? <Spinner /> : !posts.length ? <Empty icon="search" title="Rien trouvé">Essayez une autre rubrique ou un autre mot.</Empty> : (
           <>
             {lead && (
               <Link to={`/blog/${lead.slug}`} className="card group mb-8 grid overflow-hidden md:grid-cols-[1.25fr_1fr]">
@@ -57,7 +57,7 @@ export default function Blog() {
                 <div className="flex flex-col gap-3 p-6 md:p-10">
                   <div className="flex flex-wrap items-center gap-2.5 text-[13px]"><span className="chip chip-orange">À la une</span><span className="font-semibold text-blue">{lead.category?.name ?? lead.kind_label}</span></div>
                   <h2 className="text-[24px] leading-tight group-hover:text-blue md:text-[30px]">{lead.kind === 'punchline' ? 'La punchline du jour' : lead.title}</h2>
-                  {lead.kind !== 'punchline' && <p className="line-clamp-3 text-muted">{lead.excerpt}</p>}
+                  <p className="line-clamp-3 text-muted">{lead.kind === 'punchline' ? ((lead.excerpt && !lead.excerpt.includes(lead.quote) && lead.excerpt) || 'Une phrase à garder en tête aujourd\u2019hui. Partagez-la à quelqu\u2019un qui en a besoin.') : lead.excerpt}</p>
                   <Byline p={lead} />
                 </div>
               </Link>
@@ -65,10 +65,11 @@ export default function Blog() {
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {rest.filter(Boolean).map((p: any) => (
                 <Link key={p.id} to={`/blog/${p.slug}`} className="card group flex flex-col overflow-hidden">
-                  <div className="aspect-[16/9] overflow-hidden"><PostBanner p={p} className="transition-transform duration-300 group-hover:scale-[1.03]" /></div>
-                  <div className="flex flex-1 flex-col gap-2 p-5">
+                  {/* Punchline : la citation est le contenu, elle occupe la carte (pas de titre « Punchline du jour » répété). */}
+                  <div className={`overflow-hidden ${p.kind === 'punchline' ? 'min-h-[200px] flex-1' : 'aspect-[16/9]'}`}><PostBanner p={p} className="transition-transform duration-300 group-hover:scale-[1.03]" /></div>
+                  <div className={`flex flex-col gap-2 p-5 ${p.kind === 'punchline' ? '' : 'flex-1'}`}>
                     <span className="text-[13px] font-semibold text-blue">{p.category?.name ?? p.kind_label}</span>
-                    <h2 className="text-[18px] leading-snug group-hover:text-blue">{p.kind === 'punchline' ? 'Punchline du jour' : p.title}</h2>
+                    {p.kind !== 'punchline' && <h2 className="text-[18px] leading-snug group-hover:text-blue">{p.title}</h2>}
                     {p.kind !== 'punchline' && <p className="line-clamp-2 text-[15px] text-muted">{p.excerpt}</p>}
                     {p.members_only && <span className="chip chip-blue self-start">Réservé aux membres</span>}
                     <Byline p={p} small />
@@ -92,7 +93,7 @@ export default function Blog() {
 function Byline({ p, small }: { p: any; small?: boolean }) {
   return (
     <div className={`mt-auto flex items-center gap-3 border-t border-line pt-4 ${small ? 'text-[13px]' : 'text-sm'}`}>
-      <img src="/auteur-hero.webp" alt="" className={`${small ? 'h-8 w-8' : 'h-10 w-10'} rounded-full bg-blue-tint object-cover object-top`} />
+      <img src="/auteur-avatar.webp" alt="" className={`${small ? "h-8 w-8" : "h-10 w-10"} rounded-full bg-blue-tint object-cover`} />
       <span className="leading-tight"><b className="block">Adjougbe</b><span className="text-muted">{dateFr(p.published_at)} · {p.read_minutes} min</span></span>
     </div>
   )
@@ -136,8 +137,9 @@ export function PostDetail() {
         <nav aria-label="Fil d'Ariane" className="text-[14px] text-muted">
           <Link to="/" className="hover:text-blue">Accueil</Link> / <Link to="/blog" className="hover:text-blue">Blog</Link> / <span aria-current="page">{label}</span>
         </nav>
-        <div className="relative mt-4 aspect-[4/5] overflow-hidden rounded-[22px] shadow-[0_30px_60px_-34px_rgba(4,28,92,.55)] sm:aspect-[16/9] lg:aspect-[21/9]">
-          <PostBanner p={p} size="hero" plain />
+        {/* Sans image, un grand aplat vide n'apporte rien : bandeau plus bas, juste assez pour le titre. */}
+        <div className={`relative mt-4 overflow-hidden rounded-[22px] shadow-[0_30px_60px_-34px_rgba(4,28,92,.55)] ${p.cover ? 'aspect-[4/5] sm:aspect-[16/9] lg:aspect-[21/9]' : 'min-h-[300px] md:min-h-[340px]'}`}>
+          <div className="absolute inset-0"><PostBanner p={p} size="hero" plain /></div>
           <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(4,12,40,0) 35%,rgba(4,12,40,.78) 100%)' }} />
           <div className="absolute inset-x-0 bottom-0 flex flex-col gap-5 p-6 text-white md:flex-row md:items-end md:justify-between md:p-10">
             <div className="max-w-[780px]">
@@ -145,7 +147,7 @@ export function PostDetail() {
               <h1 className="mt-2 text-[28px] leading-[1.12] text-white [text-shadow:0_8px_30px_rgba(0,0,0,.35)] md:text-[44px]">{punch ? 'La punchline du jour' : p.title}</h1>
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <img src="/auteur-hero.webp" alt="" className="h-11 w-11 rounded-full bg-white/20 object-cover object-top ring-2 ring-white/40" />
+              <img src="/auteur-avatar.webp" alt="" className="h-11 w-11 rounded-full bg-white/20 object-cover ring-2 ring-white/40" />
               <span className="leading-tight"><span className="block text-[12.5px] text-white/70">Écrit par</span><b>{p.author_name}</b></span>
             </div>
           </div>
@@ -236,10 +238,10 @@ function LatestPosts({ posts }: { posts: any[] }) {
           <Link key={r.id} to={`/blog/${r.slug}`} className="group flex w-[270px] shrink-0 flex-col md:w-[280px]">
             <div className="aspect-[4/3] overflow-hidden rounded-2xl"><PostBanner p={r} className="transition-transform duration-300 group-hover:scale-[1.03]" /></div>
             <span className="mt-4 text-[13px] text-muted">{r.category?.name ?? r.kind_label} · {r.read_minutes} min</span>
-            <h3 className="mt-1.5 text-[18px] leading-snug group-hover:text-blue">{r.kind === 'punchline' ? 'Punchline du jour' : r.title}</h3>
+            {r.kind !== 'punchline' && <h3 className="mt-1.5 text-[18px] leading-snug group-hover:text-blue">{r.title}</h3>}
             {r.kind !== 'punchline' && r.excerpt && <p className="mt-1.5 line-clamp-2 text-[14.5px] text-muted">{r.excerpt}</p>}
             <span className="mt-4 flex items-center gap-2.5 text-[13px]">
-              <img src="/auteur-hero.webp" alt="" className="h-8 w-8 rounded-full bg-blue-tint object-cover object-top" />
+              <img src="/auteur-avatar.webp" alt="" className="h-8 w-8 rounded-full bg-blue-tint object-cover" />
               <span className="leading-tight"><span className="block text-muted">Écrit par</span><b>Adjougbe</b></span>
             </span>
           </Link>

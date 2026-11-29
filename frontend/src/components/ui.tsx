@@ -28,12 +28,15 @@ export function Spinner({ label = 'Chargement…' }: { label?: string }) {
   )
 }
 
-export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+/** État vide : centré, avec une icône, pour qu'une page sans contenu reste soignée et guide vers la suite. */
+export function Empty({ title, children, action, icon = 'box-open' }: { title: string; children?: ReactNode; action?: ReactNode; icon?: string }) {
   return (
-    <div className="card flex flex-col items-start gap-3 p-8">
-      <h3 className="text-lg">{title}</h3>
-      {children && <div className="text-muted">{children}</div>}
-      {action}
+    <div className="card relative flex flex-col items-center overflow-hidden px-6 py-12 text-center md:py-14">
+      <span className="pointer-events-none absolute inset-0 opacity-[.04]" style={{ backgroundImage: 'url(/mark-mono.svg)', backgroundSize: '72px 72px' }} />
+      <span className="relative grid h-14 w-14 place-items-center rounded-2xl bg-blue-tint text-2xl text-blue"><Icon name={icon} /></span>
+      <h3 className="relative mt-5 text-lg">{title}</h3>
+      {children && <div className="relative mt-2 max-w-md text-[15px] leading-relaxed text-muted">{children}</div>}
+      {action && <div className="relative mt-6">{action}</div>}
     </div>
   )
 }

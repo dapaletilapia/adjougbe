@@ -49,7 +49,7 @@ function TrainingCard({ t }: { t: any }) {
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-[18px] bg-[var(--card)] shadow-[0_24px_48px_-32px_rgba(4,28,92,.55)] ring-1 ring-ink/[.06] transition-shadow hover:shadow-[0_30px_60px_-30px_rgba(4,28,92,.7)]">
       <Link to={href} className="relative block" tabIndex={-1} aria-hidden="true">
-        <TrainingPoster t={t} className="aspect-[4/3]" />
+        <TrainingPoster t={t} className="aspect-[4/3]" bare />
         <span className="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2">
           <HostTag t={t} light />
           {s && !ext && <span className={`chip ${tone} ml-auto shadow`}>{lbl}</span>}
@@ -107,7 +107,7 @@ function UpcomingRail({ items, title = "À l'affiche" }: { items: any[]; title?:
             <li key={t.id} className="w-[210px] shrink-0 snap-start md:w-[230px]">
               <Link to={`/formations/${t.slug}`} className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange">
                 <span className="relative block overflow-hidden rounded-[14px] ring-1 ring-white/15">
-                  <TrainingPoster t={t} className="aspect-[4/5] transition-transform duration-300 group-hover:scale-[1.03]" />
+                  <TrainingPoster t={t} bare className="aspect-[4/5] transition-transform duration-300 group-hover:scale-[1.03]" />
                   <span className="absolute top-3 left-3 rounded-lg bg-white px-2.5 py-1.5 text-[13px] font-bold text-ink shadow">
                     {day(s.starts_at, { day: 'numeric', month: 'short' })}
                   </span>
@@ -143,14 +143,15 @@ export default function Trainings() {
       <PageHero crumbs={[['Accueil', '/'], ['Formations']]} title="Apprendre à" accent="diriger, ensemble."
         text="Masterclass et ateliers animés par Adjougbe, à Abidjan, en ligne ou chez des organisations partenaires." base="var(--color-paper)" />
       <div className="bg-paper pb-24">
-        {upcoming.length > 0 && <div className="container-x relative z-[1] -mt-4 mb-10 md:-mt-8 md:mb-12"><UpcomingRail items={upcoming.slice(0, 8)} /></div>}
+        {/* Le bandeau n'apporte quelque chose que s'il y a assez de dates pour défiler ; sinon il doublonne la liste. */}
+        {upcoming.length >= 4 && <div className="container-x relative z-[1] -mt-4 mb-10 md:-mt-8 md:mb-12"><UpcomingRail items={upcoming.slice(0, 8)} /></div>}
         <div className="container-x">
           <h2 className="sr-only">Toutes les formations</h2>
           <FilterBar label="Filtrer les formations" value={filter} onChange={setFilter} options={FILTERS.map(([v, l]) => ({ value: v, label: l }))} />
         </div>
         <div className="container-x mt-7 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
           {loading && <Spinner />}
-          {!loading && !list.length && <div className="sm:col-span-2 xl:col-span-3"><Empty title="Aucune formation pour ce filtre">Essayez un autre filtre : les nouvelles dates sont publiées ici dès qu'elles sont fixées.</Empty></div>}
+          {!loading && !list.length && <div className="sm:col-span-2 xl:col-span-3"><Empty icon="calendar" title="Aucune formation pour ce filtre">Essayez un autre filtre : les nouvelles dates sont publiées ici dès qu'elles sont fixées.</Empty></div>}
           {list.map((t) => <TrainingCard key={t.id} t={t} />)}
         </div>
       </div>
@@ -297,7 +298,7 @@ export function TrainingDetail() {
             </div>
           </div>
           <div className="card flex items-center gap-3 p-4">
-            <img src="/auteur-hero.webp" alt="" className="h-12 w-12 rounded-full bg-blue-tint object-cover object-top" />
+            <img src="/auteur-avatar.webp" alt="" className="h-12 w-12 rounded-full bg-blue-tint object-cover" />
             <span className="min-w-0"><span className="block text-xs text-muted">{t.author_role === 'speaker' ? 'Intervenant' : 'Formateur'}</span><b>{t.trainer}</b></span>
           </div>
           {(t.organizer || t.author_role === 'speaker') && (

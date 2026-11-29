@@ -12,7 +12,7 @@ function GradientBg({ className = '', children }: { className?: string; children
       style={{ background: 'radial-gradient(600px 460px at 55% 40%,#3FA2FF 0%,rgba(31,120,240,.55) 38%,transparent 72%),linear-gradient(125deg,#041C5C 0%,#0A3A9E 38%,#1560DC 70%,#2A86F2 100%)' }}>
       <div className="pointer-events-none absolute inset-0 opacity-[.045]" style={{ backgroundImage: 'url(/mark-mono.svg)', backgroundSize: '92px 92px' }} />
       {/* Fondu vers le pied de page sombre : aucune rupture de couleur en bas de page. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40" style={{ background: 'linear-gradient(180deg,transparent,#0E0F13)' }} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40" style={{ background: 'linear-gradient(180deg,transparent,#041C5C)' }} />
       {children}
     </div>
   )

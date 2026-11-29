@@ -57,7 +57,7 @@ export function PunchlinePopup({ p }: { p: { slug: string; quote: string; excerp
             <span className="font-serif text-[64px] leading-none text-orange" aria-hidden="true">«</span>
             <blockquote className="-mt-4 font-serif text-[24px] leading-[1.4] md:text-[30px]">{quote}</blockquote>
             <span className="mt-6 flex items-center gap-3 text-[15px] font-semibold">
-              <img src="/auteur-hero.webp" alt="" className="h-10 w-10 rounded-full bg-blue-tint object-cover object-top" /> Adjougbe
+              <img src="/auteur-avatar.webp" alt="" className="h-10 w-10 rounded-full bg-blue-tint object-cover" /> Adjougbe
             </span>
           </div>
         </div>
