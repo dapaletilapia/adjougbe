@@ -5,7 +5,7 @@ import { download, patch, post } from '../lib/api'
 import { dateTime, fcfa, PAYMENT_METHODS } from '../lib/format'
 import { useApi } from '../lib/hooks'
 import { useToast } from '../lib/toast'
-import { AdminPage, Drawer, FilterSelect, Pager, StatusChip, TableWrap, Tabs, useEditor, useList } from './kit'
+import { AdminPage, Drawer, FilterSelect, Pager, StatusChip, TableWrap, Tabs, ToggleRow, useEditor, useList } from './kit'
 
 
 export default function Orders() {
@@ -189,7 +189,7 @@ function PromoForm({ promo, works, onDone }: { promo: any; works: any[]; onDone:
             onChange={(e) => ed.set('work_ids', e.target.checked ? [...v.work_ids, w.id] : v.work_ids.filter((x: number) => x !== w.id))} /> {w.title}</label>
         ))}
       </fieldset>
-      <label className="flex items-center gap-2"><input type="checkbox" className="accent-orange" checked={v.is_active} onChange={(e) => ed.set('is_active', e.target.checked)} /> Actif</label>
+      <div className="rounded-xl bg-paper px-4"><ToggleRow label="Actif" checked={v.is_active} onChange={(x) => ed.set('is_active', x)} /></div>
       <ErrorNote error={ed.err} />
       <button className="btn btn-primary justify-self-start" onClick={save} disabled={ed.busy}>Enregistrer</button>
     </div>

@@ -144,6 +144,18 @@ h1, h2, h3, h4 { line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; }
   .input-icon > .input { padding-left: 2.75rem; }
   .input-icon:focus-within > .fi { color: var(--color-blue); }
   textarea.input { min-height: 110px; resize: vertical; }
+  /* Listes déroulantes : chevron maison au lieu de la double flèche du système. */
+  select.input {
+    appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 2.6rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 1rem center;
+  }
+  /* Cases à cocher aux couleurs du site. */
+  input[type="checkbox"]:not(.sr-only) { accent-color: var(--color-blue); width: 17px; height: 17px; cursor: pointer; }
+  /* Champs sans bordure du mode « document » (titre, chapeau). */
+  .input-bare { width: 100%; background: transparent; border: 0; outline: none; color: var(--fg); font: inherit; resize: none; }
+  .input-bare::placeholder { color: #b4b9c4; }
+  .rich-editor:empty::before { content: attr(data-placeholder); color: #b4b9c4; pointer-events: none; }
   .err { color: var(--color-danger); font-size: .82rem; }
 
   .chip { display: inline-flex; align-items: center; gap: .3rem; padding: 3px 9px; border-radius: var(--radius-sm);

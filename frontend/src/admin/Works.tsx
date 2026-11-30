@@ -5,7 +5,7 @@ import { api, del, patch, post } from '../lib/api'
 import { fcfa } from '../lib/format'
 import { useApi } from '../lib/hooks'
 import { useToast } from '../lib/toast'
-import { AdminPage, Confirm, Drawer, TableWrap, Tabs, toFormData, useEditor } from './kit'
+import { AdminPage, Confirm, Drawer, ImageDrop, TableWrap, Tabs, ToggleRow, toFormData, useEditor } from './kit'
 
 const ACCESS = [['paid', 'Payant'], ['free_form', 'Gratuit avec formulaire'], ['free_account', 'Gratuit avec compte'], ['public', 'Extrait public (sans compte)']]
 const STATUS = [['draft', 'Brouillon'], ['published', 'Publié'], ['preorder', 'Précommande'], ['archived', 'Archivé']]
@@ -91,7 +91,7 @@ function BundleForm({ bundle, works, onDone }: { bundle: any; works: any[]; onDo
           </label>
         ))}
       </fieldset>
-      <label className="flex items-center gap-2"><input type="checkbox" className="accent-orange" checked={ed.v.is_active} onChange={(e) => ed.set('is_active', e.target.checked)} /> Visible en boutique</label>
+      <div className="rounded-xl bg-paper px-4"><ToggleRow label="Visible en boutique" checked={ed.v.is_active} onChange={(x) => ed.set('is_active', x)} /></div>
       <ErrorNote error={ed.err} />
       <button className="btn btn-primary justify-self-start" onClick={save} disabled={ed.busy}>Enregistrer</button>
     </div>
@@ -204,13 +204,13 @@ function WorkForm({ work, onSaved }: { work: any; onSaved: () => void }) {
             ))}
           </div>
         </fieldset>
-        <label className="flex items-center gap-2"><input type="checkbox" className="accent-orange" checked={v.is_featured} onChange={(e) => ed.set('is_featured', e.target.checked)} /> Mettre en avant sur l'accueil</label>
+        <div className="rounded-xl bg-paper px-4"><ToggleRow label="Mettre en avant sur l'accueil" hint="L'œuvre apparaît dans le carrousel de la page d'accueil." checked={v.is_featured} onChange={(x) => ed.set('is_featured', x)} /></div>
         <ErrorNote error={ed.err} />
         <button className="btn btn-primary justify-self-start" onClick={save} disabled={ed.busy}>{ed.busy ? 'Enregistrement…' : 'Enregistrer'}</button>
       </div>
       <aside className="grid content-start gap-4">
         <WorkCover size="md" work={{ ...v, cover: cover ? URL.createObjectURL(cover) : v.cover }} />
-        <Field label="Couverture (image)"><input type="file" accept="image/*" className="input" onChange={(e) => setCover(e.target.files?.[0] ?? null)} /></Field>
+        <div className="field"><span>Couverture</span><ImageDrop url={null} file={cover} onFile={setCover} onClear={cover ? () => setCover(null) : undefined} aspect="h-[132px]" label={v.cover ? 'Remplacer la couverture' : 'Ajouter la couverture'} hint="Format portrait (2:3), 1200 × 1800 px conseillé." /></div>
         <Field label="Couleur d'accent"><input type="color" className="h-11 w-full rounded-lg" value={v.cover_color} onChange={(e) => ed.set('cover_color', e.target.value)} /></Field>
       </aside>
     </div>

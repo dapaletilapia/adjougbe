@@ -164,6 +164,12 @@ def dashboard(request):
             TrainingSession.objects.filter(starts_at__gte=now, is_cancelled=False).select_related("training")[:4],
             many=True).data,
         "scheduled_posts": Post.objects.filter(status=Post.Status.PUBLISHED, published_at__gt=now).count(),
+        # Rituel quotidien : la punchline du jour est-elle en ligne, et combien de jours sont déjà prêts ?
+        "punchline_today": Post.objects.filter(kind="punchline", status=Post.Status.PUBLISHED,
+                                               published_at__gte=today, published_at__lte=now).exists(),
+        "punchlines_scheduled": Post.objects.filter(kind="punchline", status=Post.Status.PUBLISHED,
+                                                    published_at__gt=now).count(),
+        "drafts": Post.objects.filter(status=Post.Status.DRAFT).count(),
     }
     if not has_scope(request.user, "finance") and not has_scope(request.user, "orders"):
         for k in ("sales_today", "sales_month", "sales_prev_month", "series", "by_method", "latest_orders"):

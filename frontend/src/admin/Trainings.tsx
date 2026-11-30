@@ -6,7 +6,7 @@ import { dateTime, fcfa } from '../lib/format'
 import { useApi } from '../lib/hooks'
 import { TrainingPoster } from '../components/TrainingPoster'
 import { useToast } from '../lib/toast'
-import { AdminPage, Confirm, Drawer, Panel, TableWrap, toFormData, useEditor } from './kit'
+import { AdminPage, Confirm, Drawer, ImageDrop, Panel, TableWrap, ToggleRow, toFormData, useEditor } from './kit'
 
 const STATUS_LABEL: Record<string, string> = { upcoming: 'À venir', open: 'Inscriptions ouvertes', full: 'Complet', done: 'Terminé', cancelled: 'Annulée' }
 
@@ -253,7 +253,7 @@ function TrainingForm({ training }: { training: any }) {
           <TrainingPoster t={{ ...v, cover: preview ?? v.cover }} className="aspect-[4/5]" />
         </div>
         <Field label="Affiche ou bannière de la formation" hint="Visible sur la miniature et en haut de la page. Portrait ou paysage, JPG ou PNG.">
-          <input type="file" accept="image/*" className="input" onChange={(e) => { const f = e.target.files?.[0] ?? null; setCover(f); setPreview((old) => { if (old) URL.revokeObjectURL(old); return f ? URL.createObjectURL(f) : null }) }} />
+          <ImageDrop file={cover} onFile={(f) => { setCover(f); setPreview((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f) }) }} onClear={cover ? () => { setCover(null); setPreview(null) } : undefined} aspect="h-[200px]" label={v.cover ? "Remplacer l'affiche" : "Ajouter l'affiche"} />
         </Field>
       </div>
       <Field label="Présentation"><textarea className="input" value={v.summary} onChange={(e) => ed.set('summary', e.target.value)} /></Field>
@@ -267,7 +267,7 @@ function TrainingForm({ training }: { training: any }) {
         <ListEditor label="Questions fréquentes" items={v.faq} onChange={(x) => ed.set('faq', x)} keys={[['q', 'Question'], ['a', 'Réponse']]} />
         <ListEditor label="Témoignages" items={v.testimonials} onChange={(x) => ed.set('testimonials', x)} keys={[['text', 'Témoignage'], ['author', 'Auteur']]} />
       </div>
-      <label className="flex items-center gap-2"><input type="checkbox" className="accent-orange" checked={v.is_published} onChange={(e) => ed.set('is_published', e.target.checked)} /> Publiée sur le site</label>
+      <div className="rounded-xl bg-paper px-4"><ToggleRow label="Publiée sur le site" checked={v.is_published} onChange={(x) => ed.set('is_published', x)} /></div>
       <ErrorNote error={ed.err} />
       <button className="btn btn-primary justify-self-start" onClick={save} disabled={ed.busy}>Enregistrer</button>
     </div>
@@ -294,8 +294,8 @@ function SessionForm({ session, onDone }: { session: any; onDone: () => void }) 
         <Field label="Nombre de places"><input className="input" type="number" value={v.capacity} onChange={(e) => ed.set('capacity', Number(e.target.value))} /></Field>
         <Field label="Prix spécifique (FCFA)" hint="Vide = prix de la formation."><input className="input" type="number" value={v.price_xof ?? ''} onChange={(e) => ed.set('price_xof', e.target.value === '' ? null : Number(e.target.value))} /></Field>
       </div>
-      <label className="flex items-center gap-2"><input type="checkbox" className="accent-orange" checked={v.registrations_open} onChange={(e) => ed.set('registrations_open', e.target.checked)} /> Inscriptions ouvertes</label>
-      <label className="flex items-center gap-2"><input type="checkbox" className="accent-orange" checked={v.is_cancelled} onChange={(e) => ed.set('is_cancelled', e.target.checked)} /> Session annulée</label>
+      <div className="rounded-xl bg-paper px-4"><ToggleRow label="Inscriptions ouvertes" checked={v.registrations_open} onChange={(x) => ed.set('registrations_open', x)} /></div>
+      <div className="rounded-xl bg-paper px-4"><ToggleRow label="Session annulée" checked={v.is_cancelled} onChange={(x) => ed.set('is_cancelled', x)} /></div>
       <ErrorNote error={ed.err} />
       <div className="flex gap-2">
         <button className="btn btn-primary" onClick={save} disabled={ed.busy}>Enregistrer</button>

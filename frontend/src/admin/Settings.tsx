@@ -5,7 +5,7 @@ import { api, del, patch, post } from '../lib/api'
 import { dateTime, PAYMENT_METHODS } from '../lib/format'
 import { useApi } from '../lib/hooks'
 import { useToast } from '../lib/toast'
-import { AdminPage, Confirm, Drawer, Pager, Panel, Pills, TableWrap, Tabs, toFormData, useEditor, useList } from './kit'
+import { AdminPage, Confirm, Drawer, ImageDrop, Pager, Panel, Pills, TableWrap, Tabs, ToggleRow, toFormData, useEditor, useList } from './kit'
 import { Promos } from './Orders'
 import { RichEditor } from './RichEditor'
 
@@ -232,7 +232,7 @@ function ExpertiseForm({ area, onDone }: { area: any; onDone: (msg: string) => v
           ))}
         </div>
       </fieldset>
-      <label className="flex items-center gap-2"><input type="checkbox" className="accent-orange" checked={v.is_published} onChange={(e) => ed.set('is_published', e.target.checked)} /> Afficher sur la page À propos</label>
+      <div className="rounded-xl bg-paper px-4"><ToggleRow label="Afficher sur la page À propos" checked={v.is_published} onChange={(x) => ed.set('is_published', x)} /></div>
       <ErrorNote error={ed.err} />
       <div className="flex gap-2">
         <button className="btn btn-primary" onClick={save} disabled={ed.busy || !v.title.trim()}>Enregistrer</button>
@@ -289,8 +289,8 @@ function BannerForm({ banner, onDone }: { banner: any; onDone: () => void }) {
         <Field label="Texte du lien"><input className="input" value={v.link_label} onChange={(e) => ed.set('link_label', e.target.value)} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-3"><Field label="Début">{dt('starts_at')}</Field><Field label="Fin">{dt('ends_at')}</Field></div>
-      <Field label="Image (facultatif)"><input type="file" accept="image/*" className="input" onChange={(e) => setImage(e.target.files?.[0] ?? null)} /></Field>
-      <label className="flex items-center gap-2"><input type="checkbox" className="accent-orange" checked={v.is_active} onChange={(e) => ed.set('is_active', e.target.checked)} /> Active</label>
+      <div className="field"><span>Image (facultatif)</span><ImageDrop url={v.image} file={image} onFile={setImage} onClear={image ? () => setImage(null) : undefined} aspect="aspect-[3/1]" /></div>
+      <div className="rounded-xl bg-paper px-4"><ToggleRow label="Active" hint="Affichée sur le site pendant la période choisie." checked={v.is_active} onChange={(x) => ed.set('is_active', x)} /></div>
       <ErrorNote error={ed.err} />
       <div className="flex gap-2">
         <button className="btn btn-blue" onClick={save} disabled={ed.busy}>Enregistrer</button>

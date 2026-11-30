@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ErrorNote, Spinner } from '../components/ui'
+import { ErrorNote, Icon, Spinner } from '../components/ui'
 import { TopBar } from './AdminLayout'
 import { ApiError } from '../lib/api'
 import { useApi } from '../lib/hooks'
@@ -204,3 +204,126 @@ export function StatusChip({ status, label }: { status: string; label: string })
 }
 
 /** Courbe en aire (maquette 15a) avec le point le plus haut mis en avant. */
+
+
+// ---------------------------------------------------------------------------
+// Champs de formulaire du Studio (remplacent les contrôles natifs du navigateur)
+// ---------------------------------------------------------------------------
+
+/** Choix exclusif présenté en cartes cliquables (icône + libellé), au clavier comme à la souris. */
+export function ChoiceCards({ options, value, onChange, label, cols = 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5' }: {
+  options: { value: string; label: string; icon: string; hint?: string }[]; value: string; onChange: (v: string) => void; label: string; cols?: string
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className={`grid gap-2.5 ${cols}`}>
+      {options.map((o) => {
+        const on = o.value === value
+        return (
+          <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
+            className={`group relative flex flex-col items-start gap-2 rounded-2xl border-[1.5px] p-3.5 text-left transition ${on ? 'border-blue bg-blue-tint/60 shadow-[0_8px_20px_-12px_rgba(21,96,220,.6)]' : 'border-line bg-[var(--card)] hover:border-[#cdd2db]'}`}>
+            <span className={`grid h-9 w-9 place-items-center rounded-xl text-[17px] transition ${on ? 'bg-blue text-white' : 'bg-paper text-muted group-hover:text-blue'}`}><Icon name={o.icon} /></span>
+            <span className={`text-[14px] leading-tight font-semibold ${on ? 'text-blue' : ''}`}>{o.label}</span>
+            {o.hint && <span className="text-[12px] leading-snug text-muted">{o.hint}</span>}
+            {on && <Icon name="check-circle" className="absolute top-3 right-3 text-blue" />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Dépôt d'image : glisser-déposer ou clic, aperçu immédiat, remplacer / retirer. */
+export function ImageDrop({ url, file, onFile, onClear, hint, aspect = 'aspect-[16/9]', busy = false, label = 'Ajouter une image' }: {
+  url?: string | null; file?: File | null; onFile: (f: File) => void; onClear?: () => void; hint?: string; aspect?: string; busy?: boolean; label?: string
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : url || ''), [file, url])
+  useEffect(() => () => { if (file && preview) URL.revokeObjectURL(preview) }, [file, preview])
+  const pick = (f?: File | null) => { if (f && f.type.startsWith('image/')) onFile(f) }
+  const open = () => input.current?.click()
+  return (
+    <div className="grid gap-2">
+      <div
+        onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files?.[0]) }}
+        className={`group relative overflow-hidden rounded-2xl border-[1.5px] border-dashed transition ${aspect} ${over ? 'border-blue bg-blue-tint' : preview ? 'border-transparent' : 'border-[#cdd2db] bg-paper hover:border-blue hover:bg-blue-tint/50'}`}>
+        {preview ? (
+          <>
+            <img src={preview} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-0 flex items-end justify-end gap-2 bg-gradient-to-t from-black/55 via-black/0 to-black/0 p-3 opacity-100 transition md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+              <button type="button" onClick={open} className="btn btn-sm bg-white text-ink"><Icon name="rotate-right" /> Remplacer</button>
+              {onClear && <button type="button" onClick={onClear} className="btn btn-sm bg-white text-danger" aria-label="Retirer l'image"><Icon name="trash" /></button>}
+            </div>
+          </>
+        ) : (
+          <button type="button" onClick={open} className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[var(--card)] text-xl text-blue shadow-sm"><Icon name="cloud-upload" /></span>
+            <span className="text-[14px] font-semibold">{label}</span>
+            <span className="text-[12.5px] text-muted">Glissez-la ici ou cliquez pour choisir</span>
+          </button>
+        )}
+        {busy && <div className="absolute inset-0 grid place-items-center bg-white/70"><Spinner /></div>}
+      </div>
+      {hint && <small className="text-[12.5px] text-muted">{hint}</small>}
+      <input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
+    </div>
+  )
+}
+
+/** Étiquettes saisies une à une (Entrée ou virgule), affichées en pastilles. Valeur : texte séparé par des virgules. */
+export function TagInput({ value, onChange, placeholder = 'Ajouter une étiquette…', label }: { value: string; onChange: (v: string) => void; placeholder?: string; label: string }) {
+  const tags = value.split(',').map((t) => t.trim()).filter(Boolean)
+  const [draft, setDraft] = useState('')
+  const commit = (raw: string) => {
+    const t = raw.trim().replace(/,+$/, '')
+    if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase())) onChange([...tags, t].join(', '))
+    setDraft('')
+  }
+  return (
+    <div className="input flex !min-h-[50px] flex-wrap items-center gap-1.5 !py-2 focus-within:border-blue focus-within:shadow-[0_0_0_4px_rgba(21,96,220,.14)]">
+      {tags.map((t) => (
+        <span key={t} className="inline-flex items-center gap-1 rounded-lg bg-blue-tint py-1 pr-1 pl-2.5 text-[13px] font-medium text-blue">
+          {t}
+          <button type="button" className="grid h-5 w-5 place-items-center rounded-md hover:bg-white/70" aria-label={`Retirer ${t}`} onClick={() => onChange(tags.filter((x) => x !== t).join(', '))}><Icon name="cross-small" /></button>
+        </span>
+      ))}
+      <input aria-label={label} value={draft} placeholder={tags.length ? '' : placeholder} className="min-w-[8rem] flex-1 bg-transparent py-1 outline-none placeholder:text-[#a3a8b3]"
+        onChange={(e) => (e.target.value.endsWith(',') ? commit(e.target.value) : setDraft(e.target.value))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); commit(draft) }
+          else if (e.key === 'Backspace' && !draft && tags.length) onChange(tags.slice(0, -1).join(', '))
+        }}
+        onBlur={() => draft && commit(draft)} />
+    </div>
+  )
+}
+
+/** Interrupteur avec libellé et explication, pour les options oui / non. */
+export function ToggleRow({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-2.5">
+      <span className="min-w-0"><span className="block text-[14px] font-medium">{label}</span>{hint && <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">{hint}</span>}</span>
+      <button type="button" role="switch" aria-checked={checked} aria-label={label} className="toggle mt-0.5" onClick={() => onChange(!checked)} />
+    </div>
+  )
+}
+
+/** Bloc de la colonne latérale d'un formulaire : titre avec icône, contenu regroupé. */
+export function SideSection({ title, icon, children, action }: { title: string; icon: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <section className="card p-5">
+      <div className="mb-3.5 flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2.5 text-[14.5px] font-semibold"><span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-tint text-[13px] text-blue"><Icon name={icon} /></span>{title}</h2>
+        {action}
+      </div>
+      <div className="grid gap-3.5">{children}</div>
+    </section>
+  )
+}
+
+/** Compteur de caractères discret, orange à l'approche de la limite. */
+export function Counter({ value, max }: { value: string; max: number }) {
+  const n = value?.length ?? 0
+  return <span className={`text-[12px] tabular-nums ${n > max * 0.9 ? 'text-orange' : 'text-faint'}`}>{n} / {max}</span>
+}

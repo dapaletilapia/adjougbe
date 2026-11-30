@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Icon, Spinner } from '../components/ui'
+import { Icon, initials, Spinner } from '../components/ui'
 import { download, post } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useApi } from '../lib/hooks'
 import { useToast } from '../lib/toast'
-import { AdminPage, Panel, Stat, StatusChip } from './kit'
-import { BarList, ColumnChart, DataTable, LineChart, SegmentBar, Sparkline } from './charts'
+import { AdminPage, Panel, StatusChip } from './kit'
+import { BarList, DataTable, LineChart, SegmentBar, Sparkline } from './charts'
 import { nf } from '../lib/format'
 
 const RANGES: [string, string][] = [['7', '7 jours'], ['30', '30 jours'], ['90', '90 jours'], ['365', '12 mois']]
@@ -14,7 +14,7 @@ const PERIOD_TXT: Record<string, string> = { '7': 'aux 7 jours précédents', '3
 
 /** Évolution vs période précédente : flèche + texte (jamais la couleur seule). */
 function Delta({ now, prev, invert = false, tone }: { now: number; prev: number; invert?: boolean; tone?: 'navy' }) {
-  if (!prev) return <span className={tone ? 'text-white/75' : 'text-muted'}>{now ? 'Nouveau sur la période' : 'Pas encore de données'}</span>
+  if (!prev) return now ? <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12.5px] font-semibold ${tone ? 'bg-white/18 text-white' : 'bg-blue-tint text-blue'}`}>Nouveau</span> : <span className={tone ? 'text-white/60' : 'text-faint'}>—</span>
   const pct = Math.round(((now - prev) / prev) * 100)
   const good = invert ? pct < 0 : pct > 0
   const cls = tone ? 'bg-white/18 text-white' : pct === 0 ? 'bg-paper text-muted' : good ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#FEE2E2] text-[#B91C1C]'
@@ -35,6 +35,7 @@ function Kpi({ label, value, now, prev, spark, sub, hero = false }: { label: str
 
 export default function Dashboard() {
   const [range, setRange] = useState('30')
+  const [metric, setMetric] = useState('revenue')
   const { data: d, loading, reload } = useApi('/api/backoffice/dashboard/')
   const { data: a, loading: aLoading } = useApi(`/api/backoffice/analytics/?range=${range}`)
   const { user } = useAuth()
@@ -53,33 +54,103 @@ export default function Dashboard() {
   const labels = a.series.map((x: any) => short(x.date))
   const fulls = a.series.map((x: any) => full(x.date))
   const col = (key: string, src = a.series) => src.map((x: any) => x[key] ?? 0)
-  const vs = `par rapport ${PERIOD_TXT[range]}`
   const funnelTop = Math.max(1, a.funnel[0].value)
+
+  const moderationTotal = moderation
+  const soon = session ? Math.ceil((new Date(session.starts_at).getTime() - Date.now()) / 864e5) : null
+  type Task = { key: string; icon: string; tone: 'orange' | 'blue' | 'red' | 'ok'; title: string; text: string; to?: string; cta?: string; extra?: React.ReactNode }
+  const tasks: Task[] = []
+  if (!d.punchline_today) tasks.push({ key: 'punch', icon: 'quote-right', tone: 'orange', title: 'Punchline du jour', text: d.punchlines_scheduled ? `Rien aujourd'hui, mais ${d.punchlines_scheduled} programmée${d.punchlines_scheduled > 1 ? 's' : ''} pour les jours suivants.` : "Rien n'est publié aujourd'hui. Vos lecteurs l'attendent.", to: '/admin/blog/nouveau', cta: 'Écrire' })
+  if (moderationTotal) tasks.push({ key: 'mod', icon: 'comment-alt', tone: 'blue', title: `${moderationTotal} élément${moderationTotal > 1 ? 's' : ''} à modérer`, text: `${d.pending_comments} commentaire${d.pending_comments > 1 ? 's' : ''}, ${d.pending_reviews} avis sur les livres.`, to: '/admin/moderation', cta: 'Modérer' })
+  if (d.pending_orders) tasks.push({ key: 'orders', icon: 'clock', tone: 'blue', title: `${d.pending_orders} paiement${d.pending_orders > 1 ? 's' : ''} en attente`, text: 'Paniers commencés mais pas encore payés. Une relance part automatiquement.', to: '/admin/commandes', cta: 'Voir' })
+  if (alert) tasks.push({ key: 'alert', icon: 'shield-exclamation', tone: 'red', title: 'Alerte lecture', text: `${alert.user_email} · ${alert.kind_label}`, to: `/admin/utilisateurs/${alert.user_id}`, cta: 'Voir le journal', extra: (
+    <button className="btn btn-ghost btn-sm" onClick={async () => { await post(`/api/backoffice/users/${alert.user_id}/block/`, { blocked: true }); toast('Compte bloqué et déconnecté.'); reload() }}>Bloquer</button>
+  ) })
+  if (session && soon !== null && soon <= 14) tasks.push({ key: 'session', icon: 'graduation-cap', tone: 'ok', title: soon <= 0 ? "Formation aujourd'hui" : `Formation dans ${soon} jour${soon > 1 ? 's' : ''}`, text: `${session.training_title} · ${session.seats_taken} / ${session.capacity} inscrits`, to: `/admin/formations/sessions/${session.id}`, cta: 'Préparer' })
+  const done: string[] = []
+  if (d.punchline_today) done.push('Punchline du jour publiée')
+  if (!moderationTotal) done.push('Aucun commentaire en attente')
+  const TONE: Record<Task['tone'], string> = { orange: 'bg-orange-tint text-orange-dark', blue: 'bg-blue-tint text-blue', red: 'bg-[#FEE2E2] text-[#B91C1C]', ok: 'bg-[#DCFCE7] text-[#15803D]' }
+  const QUICK: [string, string, string, string][] = [
+    ['document', 'Nouvel article', 'Blog, papo, annonce', '/admin/blog/nouveau?type=article'],
+    ['book-alt', 'Nouvelle œuvre', 'Livre, prix, extrait', '/admin/oeuvres/nouvelle'],
+    ['graduation-cap', 'Nouvelle formation', 'Dates, places, prix', '/admin/formations/nouvelle'],
+    ['users', 'Lecteurs', 'Comptes et accès', '/admin/utilisateurs'],
+  ]
+  const METRICS = ([
+    finance && ['revenue', "Chiffre d'affaires", (n: number) => `${nf.format(n)} F`],
+    ['visitors', 'Visiteurs', (n: number) => nf.format(n)],
+    finance && ['orders', 'Commandes', (n: number) => nf.format(n)],
+    ['signups', 'Comptes créés', (n: number) => nf.format(n)],
+  ].filter(Boolean)) as [string, string, (n: number) => string][]
+  const m = METRICS.find((x) => x[0] === metric) ?? METRICS[0]
+  const summary = finance
+    ? <>Sur {RANGES.find((r) => r[0] === range)?.[1]} : <b className="text-ink">{nf.format(k.revenue.value)} F</b> de ventes, <b className="text-ink">{nf.format(k.orders.value)}</b> commande{k.orders.value > 1 ? 's' : ''} payée{k.orders.value > 1 ? 's' : ''} et <b className="text-ink">{nf.format(k.signups.value)}</b> nouveau{k.signups.value > 1 ? 'x' : ''} compte{k.signups.value > 1 ? 's' : ''}.</>
+    : <>Sur {RANGES.find((r) => r[0] === range)?.[1]} : <b className="text-ink">{nf.format(k.visitors.value)}</b> visiteurs et <b className="text-ink">{nf.format(k.signups.value)}</b> nouveaux comptes.</>
 
   return (
     <AdminPage
       crumb={<span className="capitalize">{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span>}
-      title={`Bonjour, ${user?.full_name.split(' ')[0] ?? ''}`}
+      title={`${new Date().getHours() < 18 ? 'Bonjour' : 'Bonsoir'}, ${user?.full_name.split(' ')[0] ?? ''}`}
+      intro={<span className="text-[15px] text-muted">{summary}</span>}
       search
       actions={<>
-        {finance && <button className="btn btn-ghost btn-sm !min-h-[42px]" onClick={() => download('/api/backoffice/finance/export/?format=xlsx', 'ventes.xlsx')}>Export comptable</button>}
-        <button className="btn btn-primary !min-h-[42px]" onClick={() => nav('/admin/blog/nouveau')}>+ Nouveau</button>
+        {finance && <button className="btn btn-ghost btn-sm !min-h-[42px]" onClick={() => download('/api/backoffice/finance/export/?format=xlsx', 'ventes.xlsx')}><Icon name="download" /> Export comptable</button>}
+        <NewMenu />
       </>}>
 
-      {/* Un seul filtre, au-dessus de tout ce qu'il règle */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="seg" role="tablist" aria-label="Période analysée">
-          {RANGES.map(([v, l]) => <button key={v} role="tab" aria-selected={range === v} onClick={() => setRange(v)}>{l}</button>)}
+      {/* À traiter : ce qui demande une action aujourd'hui, avant les chiffres. */}
+      <section aria-labelledby="todo" className="grid gap-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="todo" className="text-[17px]">À traiter aujourd'hui</h2>
+          {done.length > 0 && <span className="hidden flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted sm:flex">{done.map((t) => <span key={t} className="inline-flex items-center gap-1.5"><Icon name="check-circle" className="text-ok" />{t}</span>)}</span>}
         </div>
-        <span className="text-[13.5px] text-muted">Comparé {PERIOD_TXT[range]}</span>
+        {tasks.length ? (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {tasks.map((t) => (
+              <div key={t.key} className={`card flex items-start gap-3.5 p-4 ${t.tone === 'red' ? 'ring-1 ring-[#FCA5A5]' : ''}`}>
+                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[17px] ${TONE[t.tone]}`}><Icon name={t.icon} /></span>
+                <div className="min-w-0 flex-1">
+                  <b className="block text-[14.5px]">{t.title}</b>
+                  <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted">{t.text}</p>
+                  {(t.to || t.extra) && <div className="mt-3 flex flex-wrap gap-2">{t.to && <Link to={t.to} className="btn btn-blue btn-sm">{t.cta} <Icon name="arrow-small-right" /></Link>}{t.extra}</div>}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="card flex items-center gap-3.5 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#DCFCE7] text-[17px] text-[#15803D]"><Icon name="check-circle" /></span><span><b className="block text-[14.5px]">Tout est à jour</b><span className="text-[13px] text-muted">Rien n'attend votre action. Profitez-en pour programmer les punchlines de la semaine.</span></span></div>
+        )}
+      </section>
+
+      {/* Raccourcis, comme sur les CMS : les gestes les plus fréquents en un clic. */}
+      <nav aria-label="Actions rapides" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {QUICK.map(([icon, t, sub, to]) => (
+          <Link key={to} to={to} className="group card flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:ring-2 hover:ring-blue-tint">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-paper text-[17px] text-blue transition group-hover:bg-blue group-hover:text-white"><Icon name={icon} /></span>
+            <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{t}</b><span className="block truncate text-[12.5px] text-muted">{sub}</span></span>
+            <Icon name="plus" className="text-faint group-hover:text-blue" />
+          </Link>
+        ))}
+      </nav>
+
+      {/* Un seul filtre, au-dessus de tout ce qu'il règle */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+        <h2 className="text-[17px]">Performances</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="hidden text-[13px] text-muted sm:inline">Comparé {PERIOD_TXT[range]}</span>
+          <div className="seg shadow-sm" role="tablist" aria-label="Période analysée">
+            {RANGES.map(([v, l]) => <button key={v} role="tab" aria-selected={range === v} onClick={() => setRange(v)}>{l}</button>)}
+          </div>
+        </div>
       </div>
 
       <div className={`grid gap-4 transition-opacity ${aLoading ? 'opacity-50' : ''}`} aria-busy={aLoading}>
         <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
           <div className="col-span-2 xl:col-span-1">
             {finance
-              ? <Kpi hero label="Chiffre d'affaires" value={`${nf.format(k.revenue.value)} F`} now={k.revenue.value} prev={k.revenue.prev} sub={vs} spark={col('revenue')} />
-              : <Kpi hero label="Visiteurs" value={nf.format(k.visitors.value)} now={k.visitors.value} prev={k.visitors.prev} sub={vs} spark={col('visitors')} />}
+              ? <Kpi hero label="Chiffre d'affaires" value={`${nf.format(k.revenue.value)} F`} now={k.revenue.value} prev={k.revenue.prev} spark={col('revenue')} />
+              : <Kpi hero label="Visiteurs" value={nf.format(k.visitors.value)} now={k.visitors.value} prev={k.visitors.prev} spark={col('visitors')} />}
           </div>
           {finance && <Kpi label="Visiteurs" value={nf.format(k.visitors.value)} now={k.visitors.value} prev={k.visitors.prev} spark={col('visitors')} />}
           {finance
@@ -89,142 +160,138 @@ export default function Dashboard() {
           {!finance && <Kpi label="Taux de conversion" value={`${String(k.conversion.value).replace('.', ',')} %`} now={k.conversion.value} prev={k.conversion.prev} sub="visiteurs devenus acheteurs" />}
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
-          <Panel title="Visiteurs uniques" action={
-            <span className="flex items-center gap-4 text-[12.5px] text-muted">
-              <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-[var(--chart-1)]" />Période</span>
-              <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-[var(--chart-prev)]" />Précédente</span>
-            </span>}>
-            <LineChart label={`Visiteurs uniques par ${monthly ? 'mois' : 'jour'}, comparés à la période précédente`} labels={labels} fullLabels={fulls} format={(n) => nf.format(n)}
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+          <Panel title={`Évolution par ${monthly ? 'mois' : 'jour'}`} action={
+            <div className="seg !bg-paper !p-1 !text-[13px]" role="tablist" aria-label="Indicateur affiché">
+              {METRICS.map(([key, l]) => <button key={key} role="tab" aria-selected={m[0] === key} onClick={() => setMetric(key)} className="!px-3 !py-1.5">{l}</button>)}
+            </div>}>
+            <LineChart label={`${m[1]} par ${monthly ? 'mois' : 'jour'}, comparé à la période précédente`} labels={labels} fullLabels={fulls} format={m[2]} height={280}
               series={[
-                { key: 'prev', name: 'Période précédente', color: 'var(--chart-prev)', values: col('visitors', a.previous), muted: true },
-                { key: 'cur', name: 'Visiteurs', color: 'var(--chart-1)', values: col('visitors') },
+                { key: 'prev', name: 'Période précédente', color: 'var(--chart-prev)', values: col(m[0], a.previous), muted: true },
+                { key: 'cur', name: m[1], color: 'var(--chart-1)', values: col(m[0]) },
               ]} />
-            <DataTable caption="Visiteurs par date" head={['Date', 'Visiteurs', 'Pages vues', 'Comptes créés']}
-              rows={a.series.map((x: any) => [full(x.date), nf.format(x.visitors), nf.format(x.views), nf.format(x.signups)])} />
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="flex items-center gap-4 text-[12.5px] text-muted">
+                <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-[var(--chart-1)]" />Période</span>
+                <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-[var(--chart-prev)]" />Précédente</span>
+              </span>
+            </div>
+            <DataTable caption="Données par date" head={['Date', 'Visiteurs', 'Pages vues', 'Comptes créés', ...(finance ? ['Chiffre d’affaires (F)', 'Commandes'] : [])]}
+              rows={a.series.map((x: any) => [full(x.date), nf.format(x.visitors), nf.format(x.views), nf.format(x.signups), ...(finance ? [nf.format(x.revenue), nf.format(x.orders)] : [])])} />
           </Panel>
-          <Panel title="D'où viennent les visiteurs">
+          <Panel title="Audience">
+            <p className="mb-2 text-[12.5px] font-semibold tracking-[.06em] text-muted uppercase">D'où viennent les visiteurs</p>
             <BarList format={(n) => nf.format(n)} rows={a.sources.map((s: any) => ({ key: s.key, label: s.label, value: s.visitors, hint: k.visitors.value ? `${Math.round((s.visitors / k.visitors.value) * 100)} %` : undefined }))} />
-          </Panel>
-        </div>
-
-        <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
-          {finance ? (
-            <Panel title={`Chiffre d'affaires par ${monthly ? 'mois' : 'jour'}`} action={<span className="text-[12.5px] text-muted">FCFA, commandes payées</span>}>
-              <ColumnChart label="Chiffre d'affaires par période" labels={labels} fullLabels={fulls} values={col('revenue')} name="Chiffre d'affaires" format={(n) => `${nf.format(n)} F`} />
-              <DataTable caption="Chiffre d'affaires par date" head={['Date', 'Chiffre d\u2019affaires (F)', 'Commandes']}
-                rows={a.series.map((x: any) => [full(x.date), nf.format(x.revenue), nf.format(x.orders)])} />
-            </Panel>
-          ) : (
-            <Panel title={`Pages vues par ${monthly ? 'mois' : 'jour'}`}>
-              <ColumnChart label="Pages vues par période" labels={labels} fullLabels={fulls} values={col('views')} name="Pages vues" format={(n) => nf.format(n)} />
-            </Panel>
-          )}
-          <Panel title="Appareils">
+            <p className="mt-5 mb-2 border-t border-line pt-4 text-[12.5px] font-semibold tracking-[.06em] text-muted uppercase">Appareils</p>
             <SegmentBar label="Visiteurs par appareil" parts={a.devices.map((x: any, i: number) => ({ key: x.key, label: x.label, value: x.visitors, color: ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)'][i] }))} />
-            {finance && (
-              <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4 text-[13.5px]">
-                <div><dt className="text-muted">Conversion</dt><dd className="text-[20px] font-bold">{String(k.conversion.value).replace('.', ',')} %</dd><dd><Delta now={k.conversion.value} prev={k.conversion.prev} /></dd></div>
-                <div><dt className="text-muted">Pages par visite</dt><dd className="text-[20px] font-bold">{String(k.pages_per_visit.value).replace('.', ',')}</dd><dd><Delta now={k.pages_per_visit.value} prev={k.pages_per_visit.prev} /></dd></div>
-              </dl>
-            )}
+            <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4 text-[13.5px]">
+              <div><dt className="text-muted">Conversion</dt><dd className="text-[20px] font-bold">{String(k.conversion.value).replace('.', ',')} %</dd><dd><Delta now={k.conversion.value} prev={k.conversion.prev} /></dd></div>
+              <div><dt className="text-muted">Pages par visite</dt><dd className="text-[20px] font-bold">{String(k.pages_per_visit.value).replace('.', ',')}</dd><dd><Delta now={k.pages_per_visit.value} prev={k.pages_per_visit.prev} /></dd></div>
+            </dl>
           </Panel>
         </div>
 
         <div className={`grid gap-4 ${finance ? 'xl:grid-cols-3' : 'xl:grid-cols-2'}`}>
-          <Panel title="Pages les plus vues">
-            <BarList format={(n) => nf.format(n)} rows={a.top_pages.map((p: any) => ({ key: p.path, label: p.label, value: p.views, hint: p.entries ? `${nf.format(p.entries)} entrée${p.entries > 1 ? 's' : ''}` : undefined }))} />
-          </Panel>
-          <Panel title="Du visiteur à l'acheteur">
-            <BarList format={(n) => nf.format(n)} color="var(--chart-3)" rows={a.funnel.map((f: any) => ({ key: f.key, label: f.label, value: f.value, hint: f.key === 'visitors' ? undefined : `${String(Math.round((f.value / funnelTop) * 1000) / 10).replace('.', ',')} %` }))} />
-            <p className="mt-4 text-[12.5px] leading-relaxed text-muted">Part des visiteurs de la période qui ont créé un compte, puis payé une commande.</p>
-          </Panel>
           {finance && (
             <Panel title="Meilleures ventes">
               <BarList format={(n) => `${nf.format(n)} F`} color="var(--chart-2)" empty="Aucune vente sur la période."
                 rows={(a.top_products ?? []).map((p: any, i: number) => ({ key: String(i), label: p.label, value: p.revenue, hint: `${p.sold} vendu${p.sold > 1 ? 's' : ''}` }))} />
             </Panel>
           )}
+          <Panel title="Pages les plus vues">
+            <BarList format={(n) => nf.format(n)} rows={a.top_pages.slice(0, 6).map((p: any) => ({ key: p.path, label: p.label, value: p.views, hint: p.entries ? `${nf.format(p.entries)} entrée${p.entries > 1 ? 's' : ''}` : undefined }))} />
+          </Panel>
+          <Panel title="Du visiteur à l'acheteur">
+            <BarList format={(n) => nf.format(n)} color="var(--chart-3)" rows={a.funnel.map((f: any) => ({ key: f.key, label: f.label, value: f.value, hint: f.key === 'visitors' ? undefined : `${String(Math.round((f.value / funnelTop) * 1000) / 10).replace('.', ',')} %` }))} />
+            <p className="mt-4 text-[12.5px] leading-relaxed text-muted">Part des visiteurs qui ont créé un compte, puis payé une commande.</p>
+          </Panel>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        <Link to="/admin/blog?onglet=moderation"><Stat tone="orange" label="À modérer" value={moderation} sub={`${d.pending_comments} commentaire(s), ${d.pending_reviews} avis`} /></Link>
-        <Stat label="Abonnés newsletter" value={nf.format(d.subscribers)} sub={`+${nf.format(k.subscribers.value)} sur la période`} />
-        <Stat label="Inscriptions formations" value={nf.format(k.enrollments.value)} sub="confirmées sur la période" />
-        <Stat label="Lecteurs actifs aujourd'hui" value={nf.format(d.active_readers_today)} sub={`${nf.format(d.accounts_total)} comptes lecteurs`} />
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {finance ? (
           <Panel title="Dernières commandes" action={<Link to="/admin/commandes" className="text-[14px] font-semibold text-blue">Tout voir</Link>}>
-            <div className="overflow-x-auto">
-              <table className="table">
-                <thead><tr><th>N°</th><th>Client</th><th>Article</th><th>Montant</th><th>Statut</th></tr></thead>
-                <tbody>
-                  {d.latest_orders.map((o: any) => (
-                    <tr key={o.id} className="cursor-pointer" onClick={() => nav(`/admin/commandes?q=${o.reference}`)}>
-                      <td>{o.reference}</td><td>{o.customer.name}</td>
-                      <td className="max-w-40 truncate">{o.items.map((i: any) => i.label).join(', ')}</td>
-                      <td className="font-bold tabular-nums">{nf.format(o.total)}</td>
-                      <td><StatusChip status={o.status} label={o.status_label} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {d.latest_orders.length ? (
+              <ul className="divide-y divide-line">
+                {d.latest_orders.map((o: any) => (
+                  <li key={o.id}>
+                    <button className="flex w-full items-center gap-3.5 py-3 text-left hover:bg-paper/60" onClick={() => nav(`/admin/commandes?q=${o.reference}`)}>
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-tint text-[13px] font-bold text-blue">{initials(o.customer.name)}</span>
+                      <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{o.customer.name}</b><span className="block truncate text-[12.5px] text-muted">{o.items.map((i: any) => i.label).join(', ')} · {o.reference}</span></span>
+                      <span className="text-right"><b className="block text-[14px] tabular-nums">{nf.format(o.total)} F</b><StatusChip status={o.status} label={o.status_label} /></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted">Aucune commande pour l'instant.</p>}
           </Panel>
         ) : (
           <Panel title="Commentaires récents">
             <ul className="grid gap-3 text-sm">{d.latest_comments.map((c: any) => <li key={c.id}><b>{c.author}</b> · {c.body}</li>)}</ul>
           </Panel>
         )}
-        <div className="flex flex-col gap-4">
-          {alert && (
-            <section className="card border-[1.5px] border-[#FDBA9B] p-5">
-              <div className="text-xs font-semibold tracking-[.08em] text-[#C2410C] uppercase">⚠ Alerte lecture</div>
-              <b className="mt-2 block text-[15px]">{alert.user_email}</b>
-              <div className="text-[14px] text-muted">{alert.kind_label} · {alert.detail}</div>
-              <div className="mt-3 flex gap-2">
-                <Link to={`/admin/utilisateurs/${alert.user_id}`} className="btn btn-blue btn-sm">Voir le journal</Link>
-                <button className="btn btn-ghost btn-sm" onClick={async () => {
-                  await post(`/api/backoffice/users/${alert.user_id}/block/`, { blocked: true }); toast('Compte bloqué et déconnecté.'); reload()
-                }}>Bloquer</button>
-              </div>
-            </section>
-          )}
-          <Panel title="Prochaine session" className="flex-1">
-            {session ? (
-              <Link to={`/admin/formations/sessions/${session.id}`} className="flex items-center gap-3.5">
-                <div className="flex h-[58px] w-[54px] flex-col items-center justify-center rounded-xl text-white" style={{ background: 'linear-gradient(135deg,#1560DC,#041C5C)' }}>
-                  <b className="text-[22px] leading-none">{new Date(session.starts_at).getDate()}</b>
-                  <span className="text-[9px] font-semibold text-peach uppercase">{new Date(session.starts_at).toLocaleDateString('fr-FR', { month: 'short' })}</span>
-                </div>
-                <div className="flex-1">
-                  <b className="text-sm">{session.training_title}</b>
-                  <div className="mt-2 h-1.5 rounded-full bg-[#EFF0F2]">
-                    <div className="h-full rounded-full" style={{ width: `${Math.min(100, (session.seats_taken / session.capacity) * 100)}%`, background: 'linear-gradient(90deg,#1560DC,#3FA2FF)' }} />
-                  </div>
-                  <div className="mt-1.5 text-xs text-muted">{session.seats_taken} / {session.capacity} inscrits</div>
-                </div>
-              </Link>
+        <div className="grid content-start gap-4">
+          <Panel title="Prochaines sessions" action={<Link to="/admin/formations" className="text-[14px] font-semibold text-blue">Formations</Link>}>
+            {d.upcoming_sessions?.length ? (
+              <ul className="grid gap-3.5">
+                {d.upcoming_sessions.map((x: any) => (
+                  <li key={x.id}>
+                    <Link to={`/admin/formations/sessions/${x.id}`} className="flex items-center gap-3.5">
+                      <div className="flex h-[52px] w-[48px] shrink-0 flex-col items-center justify-center rounded-xl text-white" style={{ background: 'linear-gradient(135deg,#1560DC,#041C5C)' }}>
+                        <b className="text-[19px] leading-none">{new Date(x.starts_at).getDate()}</b>
+                        <span className="text-[9.5px] font-semibold text-white/80 uppercase">{new Date(x.starts_at).toLocaleDateString('fr-FR', { month: 'short' })}</span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <b className="block truncate text-[14px]">{x.training_title}</b>
+                        <div className="mt-1.5 h-1.5 rounded-full bg-paper"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (x.seats_taken / Math.max(1, x.capacity)) * 100)}%`, background: 'linear-gradient(90deg,#1560DC,#3FA2FF)' }} /></div>
+                        <div className="mt-1 text-[12px] text-muted">{x.seats_taken} / {x.capacity} inscrits</div>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             ) : <p className="text-sm text-muted">Aucune session programmée.</p>}
           </Panel>
-          <div className="grid gap-2 md:hidden">
-            <p className="px-1 text-[17px] font-bold">Actions rapides</p>
-            {[
-              ['comment-alt', 'Modérer les commentaires', '/admin/blog?onglet=moderation', '#FFEDE4', '#FF6B29'],
-              ['key', 'Octroyer un accès', '/admin/utilisateurs', '#E6F0FA', '#2F68B7'],
-              ['envelope', 'Écrire aux inscrits', '/admin/formations', '#DCFCE7', '#16A34A'],
-            ].map(([icon, label, to, bg, fg]) => (
-              <Link key={label} to={to} className="flex items-center gap-3 rounded-[14px] bg-[var(--card)] p-3">
-                <span className="grid h-10 w-10 place-items-center rounded-[11px]" style={{ background: bg, color: fg }}><Icon name={icon} /></span>
-                <b className="flex-1 text-sm">{label}</b><Icon name="angle-small-right" className="text-faint" />
-              </Link>
+          <dl className="card grid grid-cols-2 gap-4 p-5 text-[13px]">
+            {([
+              ['Comptes lecteurs', d.accounts_total, 'users'],
+              ["Actifs aujourd'hui", d.active_readers_today, 'eye'],
+              ['Abonnés newsletter', d.subscribers, 'envelope'],
+              ['Inscriptions formations', k.enrollments.value, 'graduation-cap'],
+            ] as [string, number, string][]).map(([l, v, ic]) => (
+              <div key={l} className="flex items-center gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-paper text-muted"><Icon name={ic} /></span>
+                <span><dd className="text-[18px] leading-tight font-bold">{nf.format(v)}</dd><dt className="text-muted">{l}</dt></span>
+              </div>
             ))}
-          </div>
+          </dl>
         </div>
       </div>
     </AdminPage>
+  )
+}
+
+/** Bouton « Nouveau » à choix, comme dans les CMS : on crée directement le bon type de contenu. */
+function NewMenu() {
+  const [open, setOpen] = useState(false)
+  const items: [string, string, string][] = [
+    ['quote-right', 'Punchline du jour', '/admin/blog/nouveau'],
+    ['document', 'Article de blog', '/admin/blog/nouveau?type=article'],
+    ['book-alt', 'Œuvre', '/admin/oeuvres/nouvelle'],
+    ['graduation-cap', 'Formation', '/admin/formations/nouvelle'],
+  ]
+  return (
+    <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}>
+      <button className="btn btn-primary !min-h-[42px] shadow-orange" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="plus" /> Nouveau <Icon name="angle-small-down" /></button>
+      {open && (
+        <div role="menu" className="absolute right-0 z-30 mt-2 w-60 overflow-hidden rounded-2xl bg-[var(--card)] p-1.5 shadow-[0_24px_50px_-20px_rgba(4,28,92,.45)] ring-1 ring-line">
+          {items.map(([ic, l, to]) => (
+            <Link key={l} role="menuitem" to={to} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium hover:bg-paper" onClick={() => setOpen(false)}>
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-tint text-blue"><Icon name={ic} /></span>{l}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

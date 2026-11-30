@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ClientShell } from '../components/ClientShell'
-import { Empty, ErrorNote, Field, Spinner, WorkCover } from '../components/ui'
+import { Empty, ErrorNote, Field, Icon, Spinner, WorkCover } from '../components/ui'
 import { del, download, patch, post } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { dateTime, downloadIcs, fcfa, shortDate } from '../lib/format'
@@ -10,10 +10,32 @@ import { useToast } from '../lib/toast'
 import { PaymentPicker } from './Cart'
 
 const PREFS = [
-  { value: 'leadership', label: 'Leadership' }, { value: 'resilience', label: 'Résilience' },
-  { value: 'ecriture', label: 'Écriture' }, { value: 'entraide', label: 'Entraide' },
-  { value: 'papos', label: 'Papos de Tiékar' }, { value: 'formations', label: 'Formations' }, { value: 'evenements', label: 'Dédicaces et événements' },
+  { value: 'leadership', label: 'Leadership', icon: 'crown' }, { value: 'resilience', label: 'Résilience', icon: 'heart' },
+  { value: 'ecriture', label: 'Écriture', icon: 'pencil-paintbrush' }, { value: 'entraide', label: 'Entraide', icon: 'hand-holding-heart' },
+  { value: 'papos', label: 'Papos de Tiékar', icon: 'comment-alt' }, { value: 'formations', label: 'Formations', icon: 'graduation-cap' }, { value: 'evenements', label: 'Dédicaces et événements', icon: 'calendar-star' },
 ]
+
+/** En-tête de carte du profil : icône, titre et une ligne d'explication. */
+function CardHead({ icon, title, sub, light = false, right }: { icon: string; title: string; sub?: string; light?: boolean; right?: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3.5">
+      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[17px] ${light ? 'bg-white/15 text-white' : 'bg-blue-tint text-blue'}`}><Icon name={icon} /></span>
+      <div className="min-w-0 flex-1"><h2 className="text-[17px] leading-tight">{title}</h2>{sub && <p className={`mt-1 text-[13.5px] leading-snug ${light ? 'text-white/75' : 'text-muted'}`}>{sub}</p>}</div>
+      {right}
+    </div>
+  )
+}
+
+/** Ligne d'action (sécurité) : icône, libellé, explication, chevron. */
+function ActionRow({ icon, title, sub, onClick, open, danger = false }: { icon: string; title: string; sub: string; onClick: () => void; open?: boolean; danger?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} aria-expanded={open} className={`group flex w-full items-center gap-3.5 rounded-xl border-[1.5px] px-4 py-3.5 text-left transition ${danger ? 'border-[#FBD5C2] hover:bg-orange-tint/40' : 'border-line hover:border-[#cdd2db] hover:bg-paper'}`}>
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${danger ? 'bg-orange-tint text-[#C2410C]' : 'bg-paper text-ink-soft group-hover:bg-white'}`}><Icon name={icon} /></span>
+      <span className="min-w-0 flex-1"><b className={`block text-[14.5px] ${danger ? 'text-[#C2410C]' : ''}`}>{title}</b><span className="block text-[12.5px] text-muted">{sub}</span></span>
+      <Icon name="angle-small-right" className={`text-lg text-faint transition-transform ${open ? 'rotate-90' : ''}`} />
+    </button>
+  )
+}
 
 export default function Account() {
   useTitle('Mon compte')
@@ -64,105 +86,126 @@ function Profile() {
     set('preferences', next)
     save({ preferences: next }, 'Centres d’intérêt mis à jour.')
   }
-  const os = (label: string) => (/iPhone|iPad/.test(label) ? 'iOS' : /Android/.test(label) ? 'And' : /Mac/.test(label) ? 'Mac' : 'PC')
 
+  const dirty = (['full_name', 'phone', 'city', 'birth_date'] as const).some((k) => (f as any)[k] !== (user as any)[k])
+  const nDev = devices.data?.length ?? 0
   return (
     <div className="grid gap-5">
-      {params.get('bienvenue') && <p className="rounded-xl bg-[#DCFCE7] px-5 py-4 text-ok-dark">Bienvenue ! Votre compte est créé.</p>}
-      <div className="grid gap-5 xl:grid-cols-2">
-        <form onSubmit={submitInfo} className="card grid content-start gap-3 p-6">
-          <b className="text-[17px]">Informations personnelles</b>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <Field label="Nom complet"><input className="input" value={f.full_name} onChange={(e) => set('full_name', e.target.value)} /></Field>
-            <Field label="Ville"><input className="input" value={f.city} onChange={(e) => set('city', e.target.value)} /></Field>
-          </div>
-          <div className="flex items-center justify-between rounded-[10px] bg-paper px-3.5 py-3 text-sm">
-            <span className="truncate">{user.email}</span>
-            {user.email_verified ? <span className="font-semibold text-ok">✓ vérifié</span>
-              : <button type="button" className="font-semibold text-orange" onClick={async () => { await post('/api/auth/resend-verification/'); toast('Lien renvoyé.') }}>Vérifier</button>}
-          </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <Field label="Téléphone"><input className="input" type="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+225 07 00 00 00 00" /></Field>
-            <Field label="Date de naissance" hint="Pour une surprise le jour J."><input className="input" type="date" value={f.birth_date ?? ''} onChange={(e) => set('birth_date', e.target.value)} /></Field>
+      {params.get('bienvenue') && <p className="flex items-center gap-3 rounded-2xl bg-[#DCFCE7] px-5 py-4 text-ok-dark"><Icon name="check-circle" /> Bienvenue ! Votre compte est créé.</p>}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <form onSubmit={submitInfo} className="card grid gap-5 p-6 md:p-7">
+          <CardHead icon="user" title="Informations personnelles" sub="Votre nom figure sur vos reçus et en filigrane dans vos livres." />
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <Field label="Nom complet"><span className="input-icon"><Icon name="user" /><input className="input" autoComplete="name" value={f.full_name} onChange={(e) => set('full_name', e.target.value)} /></span></Field>
+            <Field label="Ville"><span className="input-icon"><Icon name="marker" /><input className="input" autoComplete="address-level2" value={f.city} onChange={(e) => set('city', e.target.value)} /></span></Field>
+            <div className="field sm:col-span-2">
+              <span>Adresse e-mail</span>
+              <div className="flex min-h-[50px] items-center gap-3 rounded-xl bg-paper px-4">
+                <Icon name="envelope" className="text-faint" />
+                <span className="min-w-0 flex-1 truncate">{user.email}</span>
+                {user.email_verified ? <span className="chip chip-ok shrink-0"><Icon name="check-circle" /> Vérifiée</span>
+                  : <button type="button" className="btn btn-sm shrink-0 bg-orange-tint text-orange-dark" onClick={async () => { await post('/api/auth/resend-verification/'); toast('Lien de vérification envoyé.') }}>Vérifier l'adresse</button>}
+              </div>
+            </div>
+            <Field label="Téléphone"><span className="input-icon"><Icon name="phone-call" /><input className="input" type="tel" autoComplete="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+225 07 00 00 00 00" /></span></Field>
+            <Field label="Date de naissance" hint="Pour une petite surprise le jour J."><span className="input-icon"><Icon name="cake-birthday" /><input className="input" type="date" value={f.birth_date ?? ''} onChange={(e) => set('birth_date', e.target.value)} /></span></Field>
           </div>
           <ErrorNote error={error} />
-          <button className="btn btn-blue btn-sm justify-self-start">Enregistrer</button>
+          <div className="flex items-center justify-end gap-3 border-t border-line pt-5">
+            {dirty && <span className="text-[13px] text-muted">Modifications non enregistrées</span>}
+            <button className="btn btn-blue" disabled={!dirty}>Enregistrer</button>
+          </div>
         </form>
 
-        <div className="card flex flex-col gap-3.5 p-6">
-          <b className="text-[17px]">Mes centres d'intérêt</b>
-          <div className="flex flex-wrap gap-2 text-[14px]">
-            {PREFS.map((p) => {
-              const on = f.preferences.includes(p.value)
-              return <button key={p.value} type="button" aria-pressed={on} onClick={() => togglePref(p.value)} className={`rounded-full px-3.5 py-2 ${on ? 'bg-blue text-white' : 'bg-[#F2F3F5]'}`}>{on && '✓ '}{p.label}</button>
-            })}
-          </div>
-          {/* Newsletter retirée du site : seuls les abonnés existants gardent de quoi se désinscrire. */}
-          {user.newsletter_consent && (
-            <div className="mt-auto flex items-center justify-between gap-3 rounded-xl bg-paper p-3.5">
-              <span><b className="block text-sm">Punchline du jour par e-mail</b><span className="text-xs text-muted">Abonnement actif · désinscription en un clic</span></span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => save({ newsletter_consent: false }, 'Désinscription enregistrée.')}>Se désinscrire</button>
+        <div className="grid gap-5">
+          <section className="card grid gap-5 p-6 md:p-7">
+            <CardHead icon="sparkles" title="Mes centres d'intérêt" sub="Nous mettons en avant ce qui vous parle. Touchez pour choisir."
+              right={<span className="chip shrink-0">{f.preferences.length} choisi{f.preferences.length > 1 ? 's' : ''}</span>} />
+            <div className="grid grid-cols-2 gap-2.5">
+              {PREFS.map((p) => {
+                const on = f.preferences.includes(p.value)
+                return (
+                  <button key={p.value} type="button" aria-pressed={on} onClick={() => togglePref(p.value)}
+                    className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3 py-2.5 text-left text-[14px] font-medium transition ${on ? 'border-blue bg-blue-tint/60 text-blue' : 'border-line hover:border-[#cdd2db]'} ${p.value === 'evenements' ? 'col-span-2' : ''}`}>
+                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${on ? 'bg-blue text-white' : 'bg-paper text-muted'}`}><Icon name={on ? 'check' : p.icon} /></span>
+                    {p.label}
+                  </button>
+                )
+              })}
             </div>
-          )}
+            {/* Newsletter retirée du site : seuls les abonnés existants gardent de quoi se désinscrire. */}
+            {user.newsletter_consent && (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-paper p-3.5">
+                <span><b className="block text-sm">Punchline du jour par e-mail</b><span className="text-xs text-muted">Abonnement actif · désinscription en un clic</span></span>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => save({ newsletter_consent: false }, 'Désinscription enregistrée.')}>Se désinscrire</button>
+              </div>
+            )}
+          </section>
+
+          <section id="appareils" className="hero-grad relative grid gap-4 overflow-hidden rounded-[22px] p-6 text-white shadow-[0_30px_60px_-30px_rgba(4,28,92,.7)] md:p-7">
+            <span className="pointer-events-none absolute inset-0 opacity-[.06]" style={{ backgroundImage: 'url(/mark-mono.svg)', backgroundSize: '72px 72px' }} />
+            <div className="relative"><CardHead light icon="laptop" title="Appareils connectés" sub="Vos livres sont lisibles sur deux appareils au plus."
+              right={<span className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-[13px] font-semibold tabular-nums">{nDev > 2 ? `${nDev} appareils` : `${nDev} / 2`}</span>} /></div>
+            <div className="relative h-1.5 overflow-hidden rounded-full bg-white/15"><span className="block h-full rounded-full bg-white transition-all" style={{ width: `${Math.min(100, nDev * 50)}%` }} /></div>
+            {devices.loading ? <Spinner /> : devices.data?.map((d) => (
+              <div key={d.id} className="relative flex items-center gap-3.5 rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-sm">
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-white text-lg text-blue-dark"><Icon name={/iPhone|Android|iPad/.test(d.label) ? 'mobile-notch' : 'laptop'} /></span>
+                <div className="min-w-0 flex-1"><b className="block truncate text-[14.5px]">{d.label}</b><span className="text-[13px] text-white/75">{d.current ? 'Cet appareil · actif maintenant' : `Vu le ${dateTime(d.last_seen_at)}`}</span></div>
+                {d.current ? <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#BBF7D0]"><span className="h-2 w-2 rounded-full bg-[#4ADE80] shadow-[0_0_0_4px_rgba(74,222,128,.25)]" />En ligne</span>
+                  : <button className="shrink-0 rounded-full border border-white/45 px-4 py-2 text-[14px] font-semibold text-white transition-colors hover:bg-white/15" onClick={async () => { await del(`/api/auth/devices/${d.id}/`); devices.reload() }}>Déconnecter</button>}
+              </div>
+            ))}
+            <p className="relative flex items-center gap-2 text-[13px] text-white/75"><Icon name="info" /> Un 3ᵉ appareil ferme automatiquement la session la plus ancienne.</p>
+          </section>
         </div>
 
-        <section id="appareils" className="hero-grad flex flex-col gap-3 rounded-2xl p-6 text-white shadow-[0_30px_60px_-30px_rgba(4,28,92,.7)]">
-          <div className="flex justify-between"><b className="text-[17px]">Appareils connectés</b><span className="text-xs font-semibold text-peach">{devices.data?.length ?? 0} / 2 MAX</span></div>
-          {devices.loading ? <Spinner /> : devices.data?.map((d) => (
-            <div key={d.id} className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 p-3.5">
-              <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-white text-xs font-bold text-blue-dark">{os(d.label)}</span>
-              <div className="min-w-0 flex-1"><b className="block text-sm">{d.label}</b><span className="text-xs opacity-70">{d.current ? 'Cet appareil' : `Vu le ${dateTime(d.last_seen_at)}`}</span></div>
-              {d.current ? <span className="h-2 w-2 rounded-full bg-[#4ADE80]" aria-label="Actif" />
-                : <button className="shrink-0 rounded-full border border-white/45 px-4 py-2 text-[14px] font-semibold text-white transition-colors hover:bg-white/15" onClick={async () => { await del(`/api/auth/devices/${d.id}/`); devices.reload() }}>Déconnecter</button>}
-            </div>
-          ))}
-          <p className="text-xs opacity-75">Un 3ᵉ appareil ferme automatiquement la session la plus ancienne.</p>
-        </section>
-
-        <section className="card flex flex-col gap-3 p-6">
-          <b className="text-[17px]">Sécurité et données</b>
-          <button className="rounded-[10px] bg-paper px-3.5 py-3 text-left font-medium" onClick={() => setPwOpen(!pwOpen)} aria-expanded={pwOpen}>Modifier mon mot de passe</button>
+        <section className="card grid gap-3 p-6 md:p-7 xl:col-span-2">
+          <CardHead icon="shield-check" title="Sécurité et données" sub="Votre mot de passe, vos données personnelles et votre compte." />
+          <div className="mt-2 grid gap-3 lg:grid-cols-3">
+            <ActionRow icon="key" title="Modifier mon mot de passe" sub="Recommandé tous les six mois" open={pwOpen} onClick={() => { setPwOpen(!pwOpen); setDelOpen(false) }} />
+            <ActionRow icon="download" title="Exporter mes données" sub="Un fichier avec tout ce que nous savons de vous" onClick={() => download('/api/auth/export/', 'mes-donnees-adjougbe.json')} />
+            {!user.deletion_requested_at && <ActionRow danger icon="trash" title="Supprimer mon compte" sub="Demande traitée sous 30 jours" open={delOpen} onClick={() => { setDelOpen(!delOpen); setPwOpen(false) }} />}
+          </div>
           {pwOpen && (
-            <form className="grid gap-2.5 rounded-xl border border-line p-4" onSubmit={async (e) => {
+            <form className="grid gap-4 rounded-2xl bg-paper p-5 sm:grid-cols-2" onSubmit={async (e) => {
               e.preventDefault()
               try { await post('/api/auth/password/', pw); toast('Mot de passe modifié.'); setPw({ current_password: '', new_password: '' }); setPwOpen(false) } catch (err) { setPwErr(err) }
             }}>
               <Field label="Mot de passe actuel"><input className="input" type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
-              <Field label="Nouveau mot de passe"><input className="input" type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
-              <ErrorNote error={pwErr} />
-              <button className="btn btn-blue btn-sm justify-self-start">Enregistrer</button>
+              <Field label="Nouveau mot de passe" hint="8 caractères au moins."><input className="input" type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
+              <div className="sm:col-span-2"><ErrorNote error={pwErr} /></div>
+              <div className="flex gap-2 sm:col-span-2"><button className="btn btn-blue btn-sm">Enregistrer</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setPwOpen(false)}>Annuler</button></div>
             </form>
           )}
-          <button className="rounded-[10px] bg-paper px-3.5 py-3 text-left font-medium" onClick={() => download('/api/auth/export/', 'mes-donnees-adjougbe.json')}>Exporter mes données</button>
           {/* Suppression : le lecteur envoie une demande, le super administrateur la traite. */}
           {user.deletion_requested_at ? (
-            <div className="grid gap-2.5 rounded-xl border-[1.5px] border-[#FDBA9B] bg-orange-tint/40 p-4 text-sm">
-              <p><b>Demande de suppression envoyée</b> le {shortDate(user.deletion_requested_at)}. L'équipe la traite sous 30 jours ; vous gardez l'accès à votre compte d'ici là.</p>
-              <button className="btn btn-ghost btn-sm justify-self-start" onClick={async () => {
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border-[1.5px] border-[#FDBA9B] bg-orange-tint/40 p-4 text-sm">
+              <p className="min-w-0 flex-1"><b>Demande de suppression envoyée</b> le {shortDate(user.deletion_requested_at)}. L'équipe la traite sous 30 jours ; vous gardez l'accès à votre compte d'ici là.</p>
+              <button className="btn btn-ghost btn-sm" onClick={async () => {
                 try { await del('/api/auth/deletion-request/'); setUser({ ...user, deletion_requested_at: null }); toast('Demande annulée.') } catch (err) { setDelErr(err) }
               }}>Annuler la demande</button>
             </div>
-          ) : !delOpen ? (
-            <button className="rounded-[10px] border-[1.5px] border-[#FDBA9B] px-3.5 py-3 text-left font-semibold text-[#C2410C]" onClick={() => setDelOpen(true)}>Demander la suppression de mon compte</button>
-          ) : (
-            <form className="grid gap-2.5 rounded-xl border-[1.5px] border-[#FDBA9B] p-4" onSubmit={async (e) => {
+          ) : delOpen && (
+            <form className="grid gap-4 rounded-2xl border-[1.5px] border-[#FDBA9B] p-5 sm:grid-cols-2" onSubmit={async (e) => {
               e.preventDefault()
               try {
                 const r = await post('/api/auth/deletion-request/', { password: delPw, reason: delReason })
                 setUser({ ...user, deletion_requested_at: r.deletion_requested_at }); setDelOpen(false); setDelPw(''); toast('Demande de suppression envoyée.')
               } catch (err) { setDelErr(err) }
             }}>
-              <p className="text-sm">Votre demande est transmise à l'administrateur, qui supprime le compte. Vous perdrez alors l'accès à vos livres ; les factures sont conservées de façon anonyme pour la comptabilité.</p>
-              <Field label="Motif (facultatif)"><textarea className="input" rows={2} maxLength={500} value={delReason} onChange={(e) => setDelReason(e.target.value)} /></Field>
+              <p className="text-sm sm:col-span-2">Votre demande est transmise à l'administrateur, qui supprime le compte. Vous perdrez alors l'accès à vos livres ; les factures sont conservées de façon anonyme pour la comptabilité.</p>
+              <Field label="Motif (facultatif)"><textarea className="input !min-h-[50px]" rows={1} maxLength={500} value={delReason} onChange={(e) => setDelReason(e.target.value)} /></Field>
               <Field label="Confirmez avec votre mot de passe"><input className="input" type="password" autoComplete="current-password" value={delPw} onChange={(e) => setDelPw(e.target.value)} /></Field>
-              <ErrorNote error={delErr} />
-              <div className="flex flex-wrap gap-2">
+              <div className="sm:col-span-2"><ErrorNote error={delErr} /></div>
+              <div className="flex flex-wrap gap-2 sm:col-span-2">
                 <button className="btn btn-danger btn-sm">Envoyer la demande</button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDelOpen(false)}>Annuler</button>
               </div>
             </form>
           )}
-          <button className="mt-auto text-left text-sm text-muted underline" onClick={async () => { await logout(); nav('/') }}>Se déconnecter</button>
+          <div className="mt-2 flex justify-end border-t border-line pt-4">
+            <button className="inline-flex items-center gap-2 text-sm font-semibold text-muted hover:text-ink" onClick={async () => { await logout(); nav('/') }}><Icon name="sign-out-alt" /> Se déconnecter</button>
+          </div>
         </section>
       </div>
     </div>
