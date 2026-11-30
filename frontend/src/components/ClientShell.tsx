@@ -15,7 +15,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
   const nav = useNavigate()
   return (
-    <div className="bg-paper lg:grid lg:min-h-[calc(100vh-120px)] lg:grid-cols-[272px_1fr]">
+    <div className="bg-paper lg:grid lg:min-h-[calc(100vh-108px)] lg:grid-cols-[272px_1fr]">
       <aside className="relative hidden flex-col gap-1 overflow-hidden px-[18px] py-7 text-sm text-white lg:flex" style={{ background: 'linear-gradient(180deg,#041C5C,#0A3A9E 60%,#1560DC)' }}>
         <div className="pointer-events-none absolute inset-0 opacity-[.04]" style={{ backgroundImage: 'url(/mark-mono.svg)', backgroundSize: '80px 80px' }} />
         <p className="relative px-3.5 pb-4 text-[12px] font-semibold tracking-[.18em] text-white/60">MON ESPACE</p>
@@ -34,14 +34,21 @@ export function ClientShell({ children }: { children: ReactNode }) {
           </div>
         )}
       </aside>
-      <div className="min-w-0">
+      <div className="flex min-w-0 flex-col">
         <nav className="flex gap-2 overflow-x-auto px-4 pt-5 lg:hidden" aria-label="Espace client">
           {LINKS.map((l) => (
             <NavLink key={l.to} to={l.to} end={l.end}
               className={({ isActive }) => `whitespace-nowrap rounded-full px-4 py-2 text-sm ${isActive ? 'bg-blue font-semibold text-white' : 'bg-[var(--card)]'}`}>{l.label}</NavLink>
           ))}
         </nav>
-        <div className="px-4 py-8 md:px-12 md:py-10">{children}</div>
+        <div className="flex-1 px-4 py-8 md:px-12 md:py-10">{children}</div>
+        {/* Pied discret à la place du grand pied de page du site. */}
+        <p className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line px-4 py-5 text-[13px] text-muted md:px-12">
+          <span>© {new Date().getFullYear()} Adjougbe</span>
+          <Link to="/cgu" className="hover:text-ink">Conditions générales</Link>
+          <Link to="/confidentialite" className="hover:text-ink">Confidentialité</Link>
+          <Link to="/a-propos" className="hover:text-ink">Nous joindre</Link>
+        </p>
       </div>
     </div>
   )

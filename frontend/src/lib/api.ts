@@ -15,6 +15,9 @@ export class ApiError extends Error {
 
 function firstMessage(data: Record<string, unknown>): string {
   if (!data) return ''
+  // Session expirée (onglet resté ouvert) : un message compréhensible plutôt que le texte technique du serveur.
+  if (typeof data.detail === 'string' && /authentification non fournies|not provided|CSRF/i.test(data.detail))
+    return 'Votre session a expiré. Reconnectez-vous puis réessayez.'
   if (typeof data.detail === 'string') return data.detail
   for (const v of Object.values(data)) {
     if (typeof v === 'string') return v

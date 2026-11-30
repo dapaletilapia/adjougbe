@@ -338,7 +338,8 @@ export default function Layout() {
       <main id="contenu" className="flex-1 pb-24 md:pb-0">
         <Outlet />
       </main>
-      <Footer />
+      {/* Espace lecteur : un outil, pas une vitrine ; le grand pied de page n'y apporte rien. */}
+      {!/^\/(compte|bibliotheque)(\/|$)/.test(loc.pathname) && <Footer />}
       <WhatsAppButton />
       <MobileTabs />
     </div>
