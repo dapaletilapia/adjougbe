@@ -37,7 +37,7 @@ function Kpi({ label, value, now, prev, spark, sub, hero = false }: { label: str
 export default function Dashboard() {
   const [range, setRange] = useState('30')
   const [metric, setMetric] = useState('revenue')
-  const online = useOnline()
+  const { data: online, denied: noOnline } = useOnline()
   const { data: d, loading, reload } = useApi('/api/backoffice/dashboard/')
   const { data: a, loading: aLoading } = useApi(`/api/backoffice/analytics/?range=${range}`)
   const { user } = useAuth()
@@ -306,10 +306,10 @@ export default function Dashboard() {
           </Panel>
         )}
         <div className="grid content-start gap-4">
-          <Panel title={<span className="flex items-center gap-2.5"><LiveDot /> En ligne maintenant <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[12.5px] font-bold text-[#15803D]">{online?.count ?? '…'}</span></span>}
+          {!noOnline && <Panel title={<span className="flex items-center gap-2.5"><LiveDot /> En ligne maintenant <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[12.5px] font-bold text-[#15803D]">{online?.count ?? '…'}</span></span>}
             action={<Link to="/admin/utilisateurs" className="text-[14px] font-semibold text-blue">Tout voir</Link>}>
             <OnlineList data={online} limit={5} compact />
-          </Panel>
+          </Panel>}
           <Panel title="Prochaines sessions" action={<Link to="/admin/formations" className="text-[14px] font-semibold text-blue">Formations</Link>}>
             {d.upcoming_sessions?.length ? (
               <ul className="grid gap-3.5">

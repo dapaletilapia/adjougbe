@@ -21,7 +21,8 @@ function userStatus(u: any): [string, string] {
 }
 
 function OnlinePanel() {
-  const online = useOnline()
+  const { data: online, denied } = useOnline()
+  if (denied) return null
   return (
     <Panel title={<span className="flex items-center gap-2.5"><LiveDot /> En ligne maintenant <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[12.5px] font-bold text-[#15803D]">{online?.count ?? '…'}</span></span>}
       action={online && <span className="text-[12.5px] text-muted">Actifs ces {online.window_minutes} dernières minutes · {online.today} lecteur{online.today > 1 ? 's' : ''} aujourd'hui · mis à jour toutes les 30 s</span>}>

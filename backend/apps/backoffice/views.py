@@ -220,7 +220,12 @@ def _online_users(limit=None):
 @api_view(["GET"])
 @permission_classes([BackofficePermission])
 def online(request):
-    """« En ligne maintenant » : rafraîchi toutes les 30 secondes par le Studio."""
+    """« En ligne maintenant » : rafraîchi toutes les 30 secondes par le Studio.
+
+    Noms, e-mails et lectures des lecteurs : réservé aux rôles qui peuvent consulter les utilisateurs.
+    """
+    if not has_scope(request.user, "users_read"):
+        return Response({"detail": "Accès réservé."}, status=403)
     return Response(_online_users())
 
 

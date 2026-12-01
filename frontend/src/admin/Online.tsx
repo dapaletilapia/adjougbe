@@ -8,14 +8,16 @@ type Online = { count: number; today: number; window_minutes: number; readers: {
 /** Lecteurs actifs ces 5 dernières minutes, rafraîchi toutes les 30 secondes. */
 export function useOnline() {
   const [data, setData] = useState<Online | null>(null)
+  const [denied, setDenied] = useState(false)
   useEffect(() => {
     let alive = true
-    const load = () => get<Online>('/api/backoffice/online/').then((d) => alive && setData(d)).catch(() => {})
+    let t: ReturnType<typeof setInterval>
+    const load = () => get<Online>('/api/backoffice/online/').then((d) => alive && setData(d)).catch((e) => { if (e?.status === 403) { setDenied(true); clearInterval(t) } })
     load()
-    const t = setInterval(load, 30_000)
+    t = setInterval(load, 30_000)
     return () => { alive = false; clearInterval(t) }
   }, [])
-  return data
+  return { data, denied }
 }
 
 const ago = (iso: string) => {
