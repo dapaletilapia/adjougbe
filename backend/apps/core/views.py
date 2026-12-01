@@ -3,10 +3,12 @@ import io
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.response import Response
 
+from .cache import public_cache
 from .models import SiteSettings
 
 
 @api_view(["GET"])
+@public_cache(120)
 def public_settings(request):
     s = SiteSettings.load()
     return Response({
@@ -18,6 +20,7 @@ def public_settings(request):
 
 
 @api_view(["GET"])
+@public_cache(300)
 def page(request, key):
     s = SiteSettings.load()
     fields = {"cgu": "terms_html", "confidentialite": "privacy_html", "mentions-legales": "legal_html",

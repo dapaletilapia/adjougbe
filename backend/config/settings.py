@@ -59,6 +59,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "apps.core.middleware.PublicAssetCacheMiddleware",  # en premier : voit la réponse finale
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "apps.core.seo.SharePreviewMiddleware",
@@ -147,6 +148,15 @@ MAX_DEVICES_PER_ACCOUNT = env.int("MAX_DEVICES_PER_ACCOUNT", default=2)
 LOGIN_MAX_ATTEMPTS = env.int("LOGIN_MAX_ATTEMPTS", default=5)
 LOGIN_LOCKOUT_MINUTES = env.int("LOGIN_LOCKOUT_MINUTES", default=15)
 READER_URL_TTL_SECONDS = env.int("READER_URL_TTL_SECONDS", default=120)
+
+# Cache : Redis partagé entre toutes les instances quand il est configuré (Upstash via Vercel, ou conteneur Docker),
+# sinon mémoire du processus (suffisant en développement).
+_redis = env.str("REDIS_URL", default="") or env.str("KV_URL", default="")
+CACHES = {"default": (
+    {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": _redis, "KEY_PREFIX": "adj",
+     "OPTIONS": {"socket_connect_timeout": 2, "socket_timeout": 2}}
+    if _redis else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "adjougbe"}
+)}
 READER_MAX_PAGES_PER_HOUR = env.int("READER_MAX_PAGES_PER_HOUR", default=400)
 
 if not DEBUG:

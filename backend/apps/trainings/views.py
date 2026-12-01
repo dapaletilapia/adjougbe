@@ -5,6 +5,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.cache import PublicCacheMixin
 from apps.core.permissions import IsVerifiedEmail
 from apps.forms.models import FormResponse
 from apps.shop.serializers import OrderSerializer
@@ -15,7 +16,7 @@ from .models import Enrollment, Training, TrainingSession
 from .serializers import MyEnrollmentSerializer, TrainingCardSerializer, TrainingDetailSerializer
 
 
-class TrainingList(generics.ListAPIView):
+class TrainingList(PublicCacheMixin, generics.ListAPIView):
     serializer_class = TrainingCardSerializer
     pagination_class = None
     search_fields = ["title", "summary", "theme"]
@@ -31,7 +32,7 @@ class TrainingList(generics.ListAPIView):
         return qs
 
 
-class TrainingDetail(generics.RetrieveAPIView):
+class TrainingDetail(PublicCacheMixin, generics.RetrieveAPIView):
     serializer_class = TrainingDetailSerializer
     lookup_field = "slug"
     queryset = Training.objects.filter(is_published=True)

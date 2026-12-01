@@ -1,4 +1,6 @@
-from django.db.models import Count
+from django.db.models import Avg, Count, Q
+
+from apps.core.cache import PublicCacheMixin
 from django.shortcuts import get_object_or_404
 from rest_framework import generics
 from rest_framework.decorators import api_view, permission_classes
@@ -13,17 +15,24 @@ from .serializers import BundleSerializer, WorkCardSerializer, WorkDetailSeriali
 VISIBLE = [Work.Status.PUBLISHED, Work.Status.PREORDER]
 
 
-class WorkList(generics.ListAPIView):
+def with_card_stats(qs):
+    """Nombre de sections et note moyenne calculés en une requête (au lieu de deux par œuvre)."""
+    ok = Q(reviews__status=Review.Status.APPROVED)
+    return qs.annotate(n_sections=Count("sections", distinct=True), r_avg=Avg("reviews__rating", filter=ok),
+                       r_n=Count("reviews", filter=ok, distinct=True))
+
+
+class WorkList(PublicCacheMixin, generics.ListAPIView):
     serializer_class = WorkCardSerializer
     pagination_class = None
     search_fields = ["title", "summary"]
     filterset_fields = ["kind", "access_mode", "is_featured"]
 
     def get_queryset(self):
-        return Work.objects.filter(status__in=VISIBLE).annotate(n_sections=Count("sections"))
+        return with_card_stats(Work.objects.filter(status__in=VISIBLE))
 
 
-class WorkDetail(generics.RetrieveAPIView):
+class WorkDetail(PublicCacheMixin, generics.RetrieveAPIView):
     serializer_class = WorkDetailSerializer
     lookup_field = "slug"
 
@@ -31,7 +40,7 @@ class WorkDetail(generics.RetrieveAPIView):
         return Work.objects.filter(status__in=VISIBLE).prefetch_related("sections", "related")
 
 
-class BundleList(generics.ListAPIView):
+class BundleList(PublicCacheMixin, generics.ListAPIView):
     serializer_class = BundleSerializer
     pagination_class = None
     queryset = Bundle.objects.filter(is_active=True).prefetch_related("works")

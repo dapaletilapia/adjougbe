@@ -215,13 +215,14 @@ export default function Reader() {
       .catch((e) => { if (alive && (e.status === 410 || e.status === 403)) loadManifest(sectionId, true) })
       .finally(() => { clearTimeout(slow); if (alive) setWaiting(false) })
     // Préchargement : deux pas en avant, un en arrière.
-    for (const i of [base + step, base + step + 1, base + 2 * step, base - 1, base - step].filter((i) => i >= 0 && i < n))
+    // Préchargement : jusqu'à 6 pages en avant (dans l'ordre de lecture), et la page d'avant.
+    for (const i of [...Array.from({ length: 6 }, (_, k) => base + step + k), base - 1, base - step].filter((i) => i >= 0 && i < n))
       loadPage(keyOf(sectionId, i), manifest.pages[i]).catch(() => {})
     // Section suivante : manifeste et premières pages, dès l'avant-dernier pas.
     const readable = (id: number | null) => !!id && !!toc?.sections.find((x: any) => x.id === id)?.readable
-    if (readable(manifest.next) && base + 2 * step >= n) {
+    if (readable(manifest.next) && base + 4 * step >= n) {
       const nx = manifest.next!
-      fetchManifest(nx).then((m) => m.pages.slice(0, 2).forEach((u, i) => loadPage(keyOf(nx, i), u).catch(() => {}))).catch(() => {})
+      fetchManifest(nx).then((m) => m.pages.slice(0, 3).forEach((u, i) => loadPage(keyOf(nx, i), u).catch(() => {}))).catch(() => {})
     }
     if (readable(manifest.prev) && base === 0) fetchManifest(manifest.prev!).catch(() => {})
     return () => { alive = false; clearTimeout(slow) }

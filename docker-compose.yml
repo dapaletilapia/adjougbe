@@ -18,15 +18,29 @@ services:
       timeout: 5s
       retries: 10
 
+  # Cache partagé (pages publiques, pages de livre déjà dessinées, limites de débit).
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build: ./backend
     restart: unless-stopped
     env_file: .env.docker
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-adjougbe}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-adjougbe}
+      REDIS_URL: redis://redis:6379/0
       RUN_MIGRATIONS: "1"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     volumes:
       - media:/data/media
@@ -44,6 +58,7 @@ services:
     env_file: .env.docker
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-adjougbe}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-adjougbe}
+      REDIS_URL: redis://redis:6379/0
     depends_on:
       backend:
         condition: service_healthy

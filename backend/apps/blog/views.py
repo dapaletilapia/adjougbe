@@ -7,6 +7,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.cache import PublicCacheMixin, public_cache
 from apps.reader.rendering import render_quote_card
 
 from .models import Category, Comment, Post, Reaction
@@ -15,7 +16,7 @@ from .serializers import CategorySerializer, CommentSerializer, PostCardSerializ
 BANNED = {"connard", "salaud", "enculé", "pute", "batard", "bâtard", "fdp", "ntm"}
 
 
-class PostList(generics.ListAPIView):
+class PostList(PublicCacheMixin, generics.ListAPIView):
     serializer_class = PostCardSerializer
     search_fields = ["title", "excerpt", "body", "quote"]
 
@@ -33,6 +34,13 @@ class PostList(generics.ListAPIView):
 
 @api_view(["GET"])
 def post_detail(request, slug):
+    from django.core.cache import cache
+
+    from apps.core.cache import content_version
+    key = f"pub:{content_version()}:post:{slug}"
+    if not request.user.is_authenticated and (hit := cache.get(key)) is not None:
+        Post.objects.filter(slug=slug).update(view_count=F("view_count") + 1)
+        return Response(hit)
     post = get_object_or_404(Post.objects.published().select_related("category", "author"), slug=slug)
     Post.objects.filter(pk=post.pk).update(view_count=F("view_count") + 1)
     data = PostDetailSerializer(post, context={"request": request}).data
@@ -41,15 +49,19 @@ def post_detail(request, slug):
     if len(related) < 8:
         related += list(Post.objects.published().exclude(pk__in=[post.pk, *(r.pk for r in related)])[:8 - len(related)])
     data["related"] = PostCardSerializer(related, many=True, context={"request": request}).data
+    if not request.user.is_authenticated:
+        cache.set(key, data, 60)
     return Response(data)
 
 
 @api_view(["GET"])
+@public_cache(300)
 def categories(request):
     return Response(CategorySerializer(Category.objects.all(), many=True).data)
 
 
 @api_view(["GET"])
+@public_cache(60)
 def punchline_of_the_day(request):
     post = Post.objects.published().filter(kind=Post.Kind.PUNCHLINE).first()
     if not post:
@@ -114,10 +126,12 @@ def quote_card(request, slug):
 
 
 @api_view(["GET"])
+@public_cache(60)
 def home(request):
     """Accueil dynamique : punchline du jour, œuvres, articles, formations, bannières, témoignages."""
     from apps.catalog.models import Review, Work
     from apps.catalog.serializers import WorkCardSerializer
+    from apps.catalog.views import with_card_stats
     from apps.core.models import Banner
     from apps.trainings.models import TrainingSession
     from apps.trainings.serializers import SessionCardSerializer
@@ -139,14 +153,14 @@ def home(request):
         "rating": round(rating["avg"], 1) if rating["avg"] else None,
         "reviews": rating["n"],
         "trainings": TrainingSession.objects.filter(is_cancelled=False, starts_at__lte=now).count(),
-        "series": sum(w.sections.count() for w in Work.objects.filter(status="published", access_mode="paid")),
+        "series": Work.objects.filter(status="published", access_mode="paid").aggregate(n=Count("sections"))["n"] or 0,
     }
     bundle = Bundle.objects.filter(is_active=True).prefetch_related("works").first()
     return Response({
         "stats": stats,
         "bundle": BundleSerializer(bundle, context=ctx).data if bundle else None,
         "punchline": PostCardSerializer(punch, context=ctx).data if punch else None,
-        "works": WorkCardSerializer(Work.objects.filter(status__in=["published", "preorder"]), many=True, context=ctx).data,
+        "works": WorkCardSerializer(with_card_stats(Work.objects.filter(status__in=["published", "preorder"])), many=True, context=ctx).data,
         "posts": PostCardSerializer(Post.objects.published().exclude(kind=Post.Kind.PUNCHLINE)[:4], many=True, context=ctx).data,
         "sessions": SessionCardSerializer(
             TrainingSession.objects.filter(starts_at__gte=now, is_cancelled=False, training__is_published=True)

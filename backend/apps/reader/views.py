@@ -197,7 +197,16 @@ def page_image(request, token):
                                   device=describe_user_agent(request.META.get("HTTP_USER_AGENT", "")),
                                   ip_address=client_ip(request))
     mark, footer = _watermark(request, section.work)
-    body = render_page(section, data["p"], data["z"], data["t"], mark, footer)
+    # Page déjà dessinée pour ce lecteur (même filigrane) : servie depuis le cache (Redis si configuré).
+    import hashlib
+
+    from django.core.cache import cache
+    sig = hashlib.sha1(f"{mark}|{footer}".encode()).hexdigest()[:16]
+    ckey = f"page:{section.pk}:{section.edition}:{section.updated_at.timestamp()}:{data['p']}:{data['z']}:{data['t']}:{sig}"
+    body = cache.get(ckey)
+    if body is None:
+        body = render_page(section, data["p"], data["z"], data["t"], mark, footer)
+        cache.set(ckey, body, 60 * 60)
     resp = HttpResponse(body, content_type="image/webp")
     resp["Cache-Control"] = "no-store, private"
     resp["X-Robots-Tag"] = "noindex"

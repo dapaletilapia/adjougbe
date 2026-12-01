@@ -25,6 +25,8 @@ class WorkCardSerializer(serializers.ModelSerializer):
         return getattr(obj, "n_sections", None) if hasattr(obj, "n_sections") else obj.sections.count()
 
     def get_rating(self, obj):
+        if hasattr(obj, "r_n"):  # déjà calculé par la requête (voir catalog.views.with_card_stats)
+            return {"average": round(obj.r_avg, 1) if obj.r_avg else None, "count": obj.r_n}
         agg = obj.reviews.filter(status=Review.Status.APPROVED).aggregate(avg=Avg("rating"), n=Count("id"))
         return {"average": round(agg["avg"], 1) if agg["avg"] else None, "count": agg["n"]}
 
