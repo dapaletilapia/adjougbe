@@ -11,8 +11,8 @@ export function AdminPage({ title, actions, children, intro, crumb, search = fal
   useEffect(() => { document.title = `${typeof title === 'string' ? title : 'Studio'} — Studio Adjougbe` }, [title])
   return (
     <div className="grid gap-5">
-      <header className="flex flex-wrap items-end gap-4">
-        <div className="min-w-0 flex-1">
+      <header className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end lg:gap-4">
+        <div className="min-w-0 lg:flex-1">
           {crumb && <div className="text-[14px] text-muted">{crumb}</div>}
           <h1 className="mt-0.5 text-[24px] md:text-[28px]">{title}</h1>
           {intro && <div className="mt-1 text-sm text-muted">{intro}</div>}
@@ -62,8 +62,8 @@ export function Pills({ options, value, onChange }: { options: [string, ReactNod
 
 export function Panel({ title, action, children, className = '' }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`card p-5 md:p-[22px] ${className}`}>
-      {(title || action) && <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">{title}</h2>{action}</div>}
+    <section className={`card min-w-0 p-5 md:p-[22px] ${className}`}>
+      {(title || action) && <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">{title}</h2>{action}</div>}
       {children}
     </section>
   )

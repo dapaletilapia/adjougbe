@@ -185,7 +185,7 @@ export default function Home() {
       {/* Offre groupée */}
       {data.bundle && (
         <section className="container-x mt-20 md:mt-[90px]">
-          <div className="relative grid items-center gap-10 overflow-hidden rounded-[18px] px-7 py-10 text-white shadow-[0_30px_60px_-24px_rgba(23,103,230,.75)] md:grid-cols-[auto_1fr_auto] md:gap-14 md:px-14 md:py-11"
+          <div className="relative grid items-center gap-10 overflow-hidden rounded-[18px] px-7 py-10 text-white shadow-[0_30px_60px_-24px_rgba(23,103,230,.75)] md:grid-cols-[auto_1fr] md:gap-10 md:px-12 md:py-11 lg:grid-cols-[auto_1fr_auto] lg:gap-14 lg:px-14"
             style={{ background: 'radial-gradient(500px 300px at 85% 30%,#3FA2FF,transparent 70%),linear-gradient(125deg,#041C5C,#0A3A9E 45%,#1560DC)' }}>
             <div className="pointer-events-none absolute -top-40 -right-32 h-[420px] w-[420px] rounded-full border border-white/18" />
             <div className="relative flex justify-center gap-4">
@@ -204,9 +204,10 @@ export default function Home() {
                 <div><div className="text-[14px] font-semibold">Paiement reçu · accès débloqué</div><div className="text-xs text-muted">L'œuvre est dans votre bibliothèque en moins d'une minute</div></div>
               </div>
             </div>
-            <div className="relative md:text-right">
-              {data.bundle.full_price_xof > data.bundle.price_xof && <div className="text-[15px] line-through opacity-70">{fcfa(data.bundle.full_price_xof)}</div>}
-              <div className="text-[44px] leading-[1.1] font-bold">{nf.format(data.bundle.price_xof)} <span className="text-base font-medium">FCFA</span></div>
+            {/* Tablette : le prix passe sur sa propre ligne, sous les couvertures et le texte. */}
+            <div className="relative md:col-span-2 md:flex md:items-end md:justify-between md:gap-6 md:border-t md:border-white/15 md:pt-6 lg:col-span-1 lg:block lg:border-0 lg:pt-0 lg:text-right">
+              <div>{data.bundle.full_price_xof > data.bundle.price_xof && <div className="text-[15px] line-through opacity-70">{fcfa(data.bundle.full_price_xof)}</div>}
+              <div className="text-[44px] leading-[1.1] font-bold">{nf.format(data.bundle.price_xof)} <span className="text-base font-medium">FCFA</span></div></div>
               <button onClick={() => { cart.add({ type: 'bundle', id: data.bundle.id, label: data.bundle.title, price: data.bundle.price_xof }); nav('/paiement') }}
                 className="btn btn-primary mt-4 !rounded-lg !px-6 !py-4 shadow-orange">Prendre le pack →</button>
             </div>

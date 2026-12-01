@@ -22,7 +22,7 @@ export function WorksList() {
             const [lbl, tone] = free && w.status === 'published' ? ['Offerte', 'chip-orange'] : statusLabel[w.status] ?? [w.status, '']
             return (
               <article key={w.id} className="card flex gap-4 p-4">
-                <Link to={`/admin/oeuvres/${w.id}`} className="block w-[110px] shrink-0"><WorkCover work={w} size="sm" /></Link>
+                <Link to={`/admin/oeuvres/${w.id}`} className="block w-[84px] shrink-0 sm:w-[100px]"><WorkCover work={w} size="sm" /></Link>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className={`chip ${tone} self-start`}>{lbl}</span>
                   <Link to={`/admin/oeuvres/${w.id}`} className="mt-2 text-[15px] leading-snug font-bold">{w.title}</Link>
@@ -31,7 +31,7 @@ export function WorksList() {
                     <div className="rounded-lg bg-paper py-2"><dd className="text-sm font-bold">{free ? w.readers_count : w.sales_count}</dd><dt className="text-[12px] text-muted">{free ? 'Lecteurs' : 'Ventes'}</dt></div>
                     <div className="rounded-lg bg-paper py-2"><dd className="text-sm font-bold">{w.sections_count}</dd><dt className="text-[12px] text-muted">{w.kind === 'punchlines' ? 'Séries' : 'Histoires'}</dt></div>
                   </dl>
-                  <div className="mt-auto flex gap-2 pt-3 text-[14px]">
+                  <div className="mt-auto flex flex-wrap gap-2 pt-3 text-[14px]">
                     <Link to={`/admin/oeuvres/${w.id}`} className="btn btn-blue btn-sm flex-1">Modifier</Link>
                     <a href={`/livres/${w.slug}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm flex-1">Aperçu</a>
                   </div>

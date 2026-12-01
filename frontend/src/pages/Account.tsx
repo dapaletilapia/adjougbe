@@ -93,12 +93,12 @@ function Profile() {
     <div className="grid gap-5">
       {params.get('bienvenue') && <p className="flex items-center gap-3 rounded-2xl bg-[#DCFCE7] px-5 py-4 text-ok-dark"><Icon name="check-circle" /> Bienvenue ! Votre compte est créé.</p>}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <form onSubmit={submitInfo} className="card grid gap-5 p-6 md:p-7">
+        <form onSubmit={submitInfo} className="card grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 p-6 md:p-7">
           <CardHead icon="user" title="Informations personnelles" sub="Votre nom figure sur vos reçus et en filigrane dans vos livres." />
-          <div className="grid items-start gap-4 sm:grid-cols-2">
+          <div className="grid items-start gap-4 sm:grid-cols-2 [&>*]:min-w-0">
             <Field label="Nom complet"><span className="input-icon"><Icon name="user" /><input className="input" autoComplete="name" value={f.full_name} onChange={(e) => set('full_name', e.target.value)} /></span></Field>
             <Field label="Ville"><span className="input-icon"><Icon name="marker" /><input className="input" autoComplete="address-level2" value={f.city} onChange={(e) => set('city', e.target.value)} /></span></Field>
-            <div className="field sm:col-span-2">
+            <div className="field min-w-0 sm:col-span-2">
               <span>Adresse e-mail</span>
               <div className="flex min-h-[50px] items-center gap-3 rounded-xl bg-paper px-4">
                 <Icon name="envelope" className="text-faint" />

@@ -126,7 +126,7 @@ h1, h2, h3, h4 { line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; }
   .shadow-orange { box-shadow: 0 14px 28px -10px rgba(255,107,41,.9); }
   .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-faint); }
 
-  .field { display: grid; gap: .35rem; }
+  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
   .field > span { font-size: .9rem; font-weight: 600; }
   .field small { color: var(--color-muted); font-size: .8rem; }
   .input {
@@ -205,6 +205,16 @@ h1, h2, h3, h4 { line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; }
 }
 
 /* Popup punchline du jour : le livre s'ouvre une fois, à l'apparition. */
+/* Lecteur : la page sortante glisse d'un côté pendant que la nouvelle arrive de l'autre. */
+@keyframes rd-in-next { from { opacity: 0; transform: translateX(56px); } to { opacity: 1; transform: none; } }
+@keyframes rd-in-prev { from { opacity: 0; transform: translateX(-56px); } to { opacity: 1; transform: none; } }
+@keyframes rd-out-next { to { opacity: 0; transform: translateX(-56px); } }
+@keyframes rd-out-prev { to { opacity: 0; transform: translateX(56px); } }
+.rd-in-next { animation: rd-in-next .34s cubic-bezier(.2,.8,.2,1) both; }
+.rd-in-prev { animation: rd-in-prev .34s cubic-bezier(.2,.8,.2,1) both; }
+.rd-out-next { animation: rd-out-next .26s cubic-bezier(.4,0,.6,1) both; }
+.rd-out-prev { animation: rd-out-prev .26s cubic-bezier(.4,0,.6,1) both; }
+@media (prefers-reduced-motion: reduce) { .rd-in-next, .rd-in-prev, .rd-out-next, .rd-out-prev { animation-duration: .01s; } }
 @keyframes pdj-in { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes pdj-open { from { transform: perspective(1400px) rotateY(-75deg); } to { transform: perspective(1400px) rotateY(0); } }
 .pdj-in { animation: pdj-in .45s cubic-bezier(.2,.8,.2,1) both; }

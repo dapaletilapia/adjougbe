@@ -291,30 +291,30 @@ export function Search() {
             <ul className="mt-7 grid gap-3.5">
               {show('works') && data.works.map((w: any) => (
                 <li key={w.slug}>
-                  <Link to={`/livres/${w.slug}`} className="card flex items-center gap-5 p-5 hover:ring-2 hover:ring-blue-tint">
+                  <Link to={`/livres/${w.slug}`} className="card flex items-center gap-4 p-4 hover:ring-2 hover:ring-blue-tint sm:gap-5 sm:p-5">
                     <div className="w-[60px] shrink-0 md:w-[70px]"><WorkCover work={w} /></div>
-                    <div className="min-w-0 flex-1"><span className="text-xs font-semibold text-blue">ŒUVRE</span><b className="mt-1 block text-lg">{mark(w.title, q)}</b><p className="mt-1 line-clamp-2 text-sm text-muted">{mark(w.snippet, q)}</p></div>
-                    <span className="btn btn-primary btn-sm">{w.access_mode === 'paid' ? `${w.price_xof.toLocaleString('fr-FR')} F` : 'Offert'}</span>
+                    <div className="min-w-0 flex-1"><span className="text-xs font-semibold text-blue">ŒUVRE</span><b className="mt-1 block text-[16px] leading-snug sm:text-lg">{mark(w.title, q)}</b><p className="mt-1 line-clamp-2 text-sm text-muted">{mark(w.snippet, q)}</p><b className="mt-1.5 block text-sm text-orange sm:hidden">{w.access_mode === 'paid' ? `${w.price_xof.toLocaleString('fr-FR')} F` : 'Offert'}</b></div>
+                    <span className="btn btn-primary btn-sm hidden sm:inline-flex">{w.access_mode === 'paid' ? `${w.price_xof.toLocaleString('fr-FR')} F` : 'Offert'}</span>
                   </Link>
                 </li>
               ))}
               {show('posts') && data.posts.map((p: any) => (
                 <li key={p.slug}>
-                  <Link to={`/blog/${p.slug}`} className="card flex items-center gap-5 p-5 hover:ring-2 hover:ring-blue-tint">
-                    <span className="h-20 w-[120px] shrink-0 overflow-hidden rounded-[10px]"><PostBanner p={p} size="thumb" /></span>
-                    <div className="min-w-0 flex-1"><span className="text-xs font-semibold text-orange uppercase">Article · {p.category}</span><b className="mt-1 block text-lg">{mark(p.kind === 'punchline' ? `« ${p.quote} »` : p.title, q)}</b>{p.kind !== 'punchline' && <p className="mt-1 line-clamp-1 text-sm text-muted">{mark(p.snippet, q)}</p>}</div>
-                    <span className="text-sm font-semibold text-blue">Lire →</span>
+                  <Link to={`/blog/${p.slug}`} className="card flex items-center gap-4 p-4 hover:ring-2 hover:ring-blue-tint sm:gap-5 sm:p-5">
+                    <span className="h-16 w-16 shrink-0 overflow-hidden rounded-[10px] sm:h-20 sm:w-[120px]"><PostBanner p={p} size="thumb" /></span>
+                    <div className="min-w-0 flex-1"><span className="text-xs font-semibold text-orange uppercase">Article · {p.category}</span><b className="mt-1 line-clamp-3 block text-[15px] leading-snug sm:text-lg">{mark(p.kind === 'punchline' ? `« ${p.quote} »` : p.title, q)}</b>{p.kind !== 'punchline' && <p className="mt-1 line-clamp-1 text-sm text-muted">{mark(p.snippet, q)}</p>}</div>
+                    <span className="hidden text-sm font-semibold text-blue sm:inline">Lire →</span>
                   </Link>
                 </li>
               ))}
               {show('trainings') && data.trainings.map((t: any) => (
                 <li key={t.slug}>
-                  <Link to={`/formations/${t.slug}`} className="card flex items-center gap-5 p-5 hover:ring-2 hover:ring-blue-tint">
-                    <span className="flex h-20 w-[120px] shrink-0 flex-col items-center justify-center rounded-[10px] text-white" style={{ background: 'linear-gradient(135deg,#1560DC,#041C5C)' }}>
+                  <Link to={`/formations/${t.slug}`} className="card flex items-center gap-4 p-4 hover:ring-2 hover:ring-blue-tint sm:gap-5 sm:p-5">
+                    <span className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-[10px] text-white sm:h-20 sm:w-[120px]" style={{ background: 'linear-gradient(135deg,#1560DC,#041C5C)' }}>
                       {t.next ? <><b className="text-[26px] leading-none">{new Date(t.next.starts_at).getDate()}</b><span className="text-[12px] font-semibold text-peach uppercase">{new Date(t.next.starts_at).toLocaleDateString('fr-FR', { month: 'short' })}</span></> : <Icon name="graduation-cap" className="text-2xl" />}
                     </span>
                     <div className="min-w-0 flex-1"><span className="text-xs font-semibold text-ok uppercase">Formation · {t.next ? `${t.next.seats_left} places` : t.format}</span><b className="mt-1 block text-lg">{mark(t.title, q)}</b></div>
-                    <span className="text-sm font-semibold text-blue">Voir →</span>
+                    <span className="hidden text-sm font-semibold text-blue sm:inline">Voir →</span>
                   </Link>
                 </li>
               ))}

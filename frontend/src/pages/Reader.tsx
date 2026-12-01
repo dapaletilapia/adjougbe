@@ -22,6 +22,43 @@ function savePref(key: string, v: string) {
   try { localStorage.setItem(key, v) } catch { /* stockage indisponible */ }
 }
 
+/** Image décodée avant affichage : la page apparaît d'un bloc, jamais ligne par ligne. */
+function decoded(src: string) {
+  const img = new Image()
+  img.src = src
+  return img.decode().catch(() => undefined).then(() => src)
+}
+
+/**
+ * Pages déjà téléchargées, gardées en mémoire sous forme d'URL locales. Clé stable (section, taille, thème, page) :
+ * les adresses signées changent à chaque rafraîchissement du manifeste, pas le contenu.
+ */
+function usePageCache() {
+  const cache = useRef(new Map<string, Promise<string>>())
+  const order = useRef<string[]>([])
+  useEffect(() => () => { cache.current.forEach((p) => p.then(URL.revokeObjectURL, () => {})) }, [])
+  return useCallback((key: string, url: string) => {
+    let p = cache.current.get(key)
+    if (!p) {
+      p = fetch(url, { credentials: 'same-origin' }).then(async (r) => {
+        if (!r.ok) throw Object.assign(new Error('page'), { status: r.status })
+        return decoded(URL.createObjectURL(await r.blob()))
+      })
+      p.catch(() => cache.current.delete(key))
+      cache.current.set(key, p)
+      order.current.push(key)
+      while (order.current.length > 16) {
+        const old = order.current.shift()!
+        cache.current.get(old)?.then(URL.revokeObjectURL, () => {})
+        cache.current.delete(old)
+      }
+    }
+    return p
+  }, [])
+}
+
+type View = { key: string; srcs: string[]; pos: number }
+
 /**
  * Lecteur protégé (maquettes 14a–14f). Les pages arrivent en images filigranées, via des adresses signées de courte durée.
  * Sélection, clic droit, glisser-déposer, impression et raccourcis de copie sont bloqués ; le contenu est masqué
@@ -43,10 +80,20 @@ export default function Reader() {
   const [hidden, setHidden] = useState(false)
   const [panel, setPanel] = useState<'toc' | 'display' | null>(() => (window.innerWidth >= 1100 ? 'toc' : null))
   const [locked, setLocked] = useState<string | null>(null)
-  const [imgLoading, setImgLoading] = useState(true)
+  const [view, setView] = useState<View | null>(null)
+  const viewRef = useRef<View | null>(null)
+  const [leaving, setLeaving] = useState<(View & { dir: number }) | null>(null)
+  const [dir, setDir] = useState(1)
+  const [waiting, setWaiting] = useState(false)
+  const [drag, setDrag] = useState(0)
+  const [spread, setSpread] = useState(false)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const touch = useRef<{ x: number; y: number; t: number; axis: '' | 'x' | 'y' } | null>(null)
+  const dragged = useRef(false)
+  const loadPage = usePageCache()
+  const manifests = useRef(new Map<string, { m: Manifest; at: number }>())
   const [blocked, setBlocked] = useState(false)
   const [search, setSearch] = useState('')
-  const touchX = useRef<number | null>(null)
   useTitle(toc?.work.title ?? 'Lecture')
 
   const loadToc = useCallback(() => get(`/api/reader/works/${slug}/toc/`).then(setToc).catch(setError), [slug])
@@ -63,9 +110,18 @@ export default function Reader() {
     }
   }, [toc, params, sectionId])
 
-  const loadManifest = useCallback(async (id: number) => {
+  const fetchManifest = useCallback(async (id: number, fresh = false) => {
+    const k = `${id}:${size}:${theme}`
+    const hit = manifests.current.get(k)
+    if (!fresh && hit && Date.now() - hit.at < (hit.m.ttl - 30) * 1000) return hit.m
+    const m = await get<Manifest>(`/api/reader/sections/${id}/manifest/?size=${size}&theme=${theme}`)
+    manifests.current.set(k, { m, at: Date.now() })
+    return m
+  }, [size, theme])
+
+  const loadManifest = useCallback(async (id: number, fresh = false) => {
     try {
-      const m = await get<Manifest>(`/api/reader/sections/${id}/manifest/?size=${size}&theme=${theme}`)
+      const m = await fetchManifest(id, fresh)
       setManifest(m)
       setFetchedAt(Date.now())
       setLocked(null)
@@ -75,14 +131,14 @@ export default function Reader() {
         setLocked(String(e.data.detail || 'purchase_required'))
       } else setError(e)
     }
-  }, [size, theme])
+  }, [fetchManifest])
 
   useEffect(() => { if (sectionId) loadManifest(sectionId) }, [sectionId, loadManifest])
 
   // Les adresses expirent : on rafraîchit le manifeste avant l'échéance.
   useEffect(() => {
     if (!manifest || !sectionId) return
-    const t = setTimeout(() => loadManifest(sectionId), Math.max(10, manifest.ttl - 20) * 1000)
+    const t = setTimeout(() => loadManifest(sectionId, true), Math.max(10, manifest.ttl - 20) * 1000)
     return () => clearTimeout(t)
   }, [manifest, sectionId, loadManifest, fetchedAt])
 
@@ -107,18 +163,98 @@ export default function Reader() {
   }
   useEffect(() => { if (manifest && page >= manifest.pages.length) setPage(manifest.pages.length - 1) }, [manifest, page])
 
+  const step = spread ? 2 : 1
+  const base = manifest ? Math.min(spread ? page - (page % 2) : page, manifest.pages.length - 1) : 0
   const next = useCallback(() => {
     if (!manifest) return
-    if (page < manifest.pages.length - 1) setPage(page + 1)
+    setDir(1)
+    if (base + step <= manifest.pages.length - 1) setPage(base + step)
     else goSection(manifest.next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manifest, page])
+  }, [manifest, base, step])
   const prev = useCallback(() => {
     if (!manifest) return
-    if (page > 0) setPage(page - 1)
+    setDir(-1)
+    if (base > 0) setPage(Math.max(0, base - step))
     else goSection(manifest.prev, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manifest, page])
+  }, [manifest, base, step])
+
+  // Double page (livre ouvert) quand la zone de lecture est assez large pour deux pages entières.
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect
+      setSpread(width >= 1000 && width >= ((height - 72) * 900) / 1300 * 2 + 140)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [toc])
+
+  // Affichage : la nouvelle page n'apparaît qu'une fois téléchargée et décodée (pas d'écran blanc),
+  // puis glisse depuis le côté où l'on tourne. Les pages voisines et la section suivante sont préchargées.
+  useEffect(() => {
+    if (!manifest || !sectionId || manifest.section.id !== sectionId) return
+    const n = manifest.pages.length
+    const idxs = spread ? [base, base + 1].filter((i) => i < n) : [base]
+    const keyOf = (sid: number, i: number) => `${sid}:${size}:${theme}:${i}`
+    const vkey = idxs.map((i) => keyOf(sectionId, i)).join('|')
+    if (viewRef.current?.key === vkey) return
+    let alive = true
+    const slow = setTimeout(() => alive && setWaiting(true), 220)
+    Promise.all(idxs.map((i) => loadPage(keyOf(sectionId, i), manifest.pages[i])))
+      .then((srcs) => {
+        if (!alive) return
+        const old = viewRef.current
+        if (old) setLeaving({ ...old, dir })
+        const v = { key: vkey, srcs, pos: 0 }
+        viewRef.current = v
+        setView(v)
+      })
+      .catch((e) => { if (alive && (e.status === 410 || e.status === 403)) loadManifest(sectionId, true) })
+      .finally(() => { clearTimeout(slow); if (alive) setWaiting(false) })
+    // Préchargement : deux pas en avant, un en arrière.
+    for (const i of [base + step, base + step + 1, base + 2 * step, base - 1, base - step].filter((i) => i >= 0 && i < n))
+      loadPage(keyOf(sectionId, i), manifest.pages[i]).catch(() => {})
+    // Section suivante : manifeste et premières pages, dès l'avant-dernier pas.
+    const readable = (id: number | null) => !!id && !!toc?.sections.find((x: any) => x.id === id)?.readable
+    if (readable(manifest.next) && base + 2 * step >= n) {
+      const nx = manifest.next!
+      fetchManifest(nx).then((m) => m.pages.slice(0, 2).forEach((u, i) => loadPage(keyOf(nx, i), u).catch(() => {}))).catch(() => {})
+    }
+    if (readable(manifest.prev) && base === 0) fetchManifest(manifest.prev!).catch(() => {})
+    return () => { alive = false; clearTimeout(slow) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manifest, sectionId, base, spread, size, theme])
+
+  // Glisser au doigt : la page suit le doigt, puis tourne (ou revient) au relâchement.
+  const onTouchStart = (e: React.TouchEvent) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), axis: '' }; dragged.current = false }
+  const onTouchMove = (e: React.TouchEvent) => {
+    const t = touch.current
+    if (!t) return
+    const dx = e.touches[0].clientX - t.x, dy = e.touches[0].clientY - t.y
+    if (!t.axis && Math.abs(dx) + Math.abs(dy) > 8) t.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+    if (t.axis !== 'x') return
+    dragged.current = true
+    const edge = (dx > 0 && base === 0 && !manifest?.prev) || (dx < 0 && !!manifest && base + step > manifest.pages.length - 1 && !manifest.next)
+    setDrag(edge ? dx / 3 : dx)
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const t = touch.current
+    touch.current = null
+    if (!t || t.axis !== 'x') return
+    const dx = e.changedTouches[0].clientX - t.x
+    const fast = Math.abs(dx) / Math.max(1, Date.now() - t.t) > 0.45
+    setDrag(0)
+    if (Math.abs(dx) > 70 || (fast && Math.abs(dx) > 24)) (dx < 0 ? next : prev)()
+  }
+  // Clic sur la page : tiers gauche pour revenir, le reste pour avancer (comme une liseuse).
+  const onStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (dragged.current) { dragged.current = false; return }
+    const r = e.currentTarget.getBoundingClientRect()
+    ;((e.clientX - r.left) / r.width < 0.33 ? prev : next)()
+  }
 
   // Protections : raccourcis, clic droit, perte de focus.
   useEffect(() => {
@@ -128,8 +264,8 @@ export default function Reader() {
       const k = e.key.toLowerCase()
       if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'c', 'a', 'u'].includes(k)) { e.preventDefault(); warn(); return }
       if (k === 'printscreen' || (e.metaKey && e.shiftKey && ['3', '4', '5'].includes(k))) { setHidden(true); return }
-      if (k === 'arrowright') next()
-      if (k === 'arrowleft') prev()
+      if (k === 'arrowright' || k === 'pagedown' || (k === ' ' && !e.shiftKey)) { e.preventDefault(); next() }
+      if (k === 'arrowleft' || k === 'pageup' || (k === ' ' && e.shiftKey)) { e.preventDefault(); prev() }
     }
     const block = (e: Event) => { e.preventDefault(); warn() }
     const onVis = () => { if (document.hidden) setHidden(true) }
@@ -175,7 +311,6 @@ export default function Reader() {
   const idx = toc.sections.findIndex((s: any) => s.id === sectionId)
   const read: number[] = toc.progress?.sections_read ?? []
   const pct = Math.round((read.length / Math.max(1, toc.sections.length)) * 100)
-  const pageUrl = manifest?.pages[Math.min(page, manifest.pages.length - 1)]
   const bar = dark ? 'bg-[#0b1b4a] text-white shadow-[0_1px_0_rgba(255,255,255,.08)]' : 'bg-white shadow-[0_1px_0_#EFF0F2]'
   const chip = dark ? 'bg-white/10' : 'bg-paper'
   const stage = dark ? { background: 'radial-gradient(800px 500px at 50% 40%,#0B2E78 0%,#041C5C 50%,#020E30 100%)' } : theme === 'sepia' ? { background: '#EFE6D2' } : { background: '#F5F7FA' }
@@ -212,26 +347,20 @@ export default function Reader() {
 
       <div className="relative flex min-h-0 flex-1">
         {/* Zone de lecture */}
-        <div className="relative flex min-h-0 flex-1 items-center justify-center p-3 md:p-9" style={stage}
-          onTouchStart={(e) => { touchX.current = e.touches[0].clientX }}
-          onTouchEnd={(e) => {
-            if (touchX.current === null) return
-            const dx = e.changedTouches[0].clientX - touchX.current
-            if (Math.abs(dx) > 50) (dx < 0 ? next : prev)()
-            touchX.current = null
-          }}>
-          {locked ? <LockedSection reason={locked} work={toc.work} /> : !pageUrl ? <Spinner /> : (
+        <div ref={stageRef} className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center overflow-hidden select-none" style={stage}
+          onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
+          {locked ? <LockedSection reason={locked} work={toc.work} /> : !view ? <Spinner /> : (
             <>
-              <button onClick={prev} disabled={page === 0 && !manifest?.prev} aria-label="Page précédente"
-                className="absolute top-1/2 left-3 z-10 hidden h-[52px] w-[52px] -translate-y-1/2 place-items-center rounded-full bg-white text-ink shadow-[0_10px_20px_-10px_rgba(4,28,92,.4)] disabled:opacity-30 md:left-7 md:grid"><Icon name="angle-small-left" /></button>
-              <img key={pageUrl} src={pageUrl} alt={`${unit} ${current?.number}, page ${page + 1}`} draggable={false}
-                onLoad={() => setImgLoading(false)} onLoadStart={() => setImgLoading(true)} onError={() => sectionId && loadManifest(sectionId)}
-                className={`pointer-events-none max-h-full max-w-full rounded-[14px] object-contain shadow-[0_40px_80px_-40px_rgba(4,28,92,.45)] transition-[filter,opacity] ${hidden ? 'blur-2xl' : ''} ${imgLoading ? 'opacity-60' : ''}`} />
-              <button onClick={next} disabled={page >= (manifest?.pages.length ?? 1) - 1 && !manifest?.next} aria-label="Page suivante"
-                className="absolute top-1/2 right-3 z-10 hidden h-[52px] w-[52px] -translate-y-1/2 place-items-center rounded-full bg-blue text-white shadow-[0_10px_20px_-8px_rgba(47,104,183,.7)] disabled:opacity-30 md:right-7 md:grid"><Icon name="angle-small-right" /></button>
-              {/* Zones tactiles en mobile */}
-              <button className="absolute inset-y-0 left-0 w-1/4 md:hidden" onClick={prev} aria-hidden="true" tabIndex={-1} />
-              <button className="absolute inset-y-0 right-0 w-1/4 md:hidden" onClick={next} aria-hidden="true" tabIndex={-1} />
+              {/* Zone cliquable : tiers gauche = page précédente, le reste = page suivante */}
+              <div className="absolute inset-0 z-[1] cursor-pointer" onClick={onStageClick} aria-hidden="true" />
+              {leaving && <PageLayer v={leaving} spread={spread} hidden={hidden} className={leaving.dir > 0 ? 'rd-out-next' : 'rd-out-prev'} onDone={() => setLeaving(null)} />}
+              <PageLayer v={view} spread={spread} hidden={hidden} drag={drag} label={`${unit} ${current?.number}, page ${base + 1}`}
+                className={leaving ? (leaving.dir > 0 ? 'rd-in-next' : 'rd-in-prev') : ''} />
+              <button onClick={prev} disabled={base === 0 && !manifest?.prev} aria-label="Page précédente"
+                className="absolute top-1/2 left-3 z-10 hidden h-[52px] w-[52px] -translate-y-1/2 place-items-center rounded-full bg-white text-ink shadow-[0_10px_20px_-10px_rgba(4,28,92,.4)] transition hover:scale-105 disabled:opacity-30 md:left-7 md:grid"><Icon name="angle-small-left" /></button>
+              <button onClick={next} disabled={!!manifest && base + step > manifest.pages.length - 1 && !manifest.next} aria-label="Page suivante"
+                className="absolute top-1/2 right-3 z-10 hidden h-[52px] w-[52px] -translate-y-1/2 place-items-center rounded-full bg-blue text-white shadow-[0_10px_20px_-8px_rgba(47,104,183,.7)] transition hover:scale-105 disabled:opacity-30 md:right-7 md:grid"><Icon name="angle-small-right" /></button>
+              {waiting && <span className="absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-white/90 px-3 py-1.5 text-[12px] font-medium text-ink shadow"><Spinner /></span>}
             </>
           )}
 
@@ -300,7 +429,7 @@ export default function Reader() {
                       className={`flex w-full items-center gap-3 rounded-[10px] px-3.5 py-[11px] text-left text-sm ${isCur ? 'bg-white font-semibold text-blue-dark' : isRead ? 'opacity-55 hover:bg-white/10' : 'hover:bg-white/10'}`}>
                       <b className={`w-6 tabular-nums ${isCur ? '' : 'opacity-60'}`}>{s.number}</b>
                       <span className="flex-1 truncate">{s.title || `${unit} ${s.number}`}</span>
-                      {isCur && manifest ? <span className="text-xs text-orange">{Math.min(page, manifest.pages.length - 1) + 1}/{manifest.pages.length}</span>
+                      {isCur && manifest ? <span className="text-xs text-orange">{base + 1}/{manifest.pages.length}</span>
                         : !s.readable ? <Icon name="lock" className="opacity-60" />
                         : isRead ? <Icon name="check" /> : s.free && !toc.full_access ? <span className="text-[12px] opacity-70">extrait</span> : null}
                     </button>
@@ -324,14 +453,32 @@ export default function Reader() {
           <button onClick={prev} className={`grid h-11 w-11 place-items-center rounded-full md:hidden ${chip}`} aria-label="Page précédente"><Icon name="angle-small-left" /></button>
           <span className="hidden tabular-nums md:inline">{idx + 1} / {toc.sections.length}</span>
           <div className="relative hidden h-[5px] flex-1 rounded-full bg-[#EFF0F2]/80 md:block">
-            <div className="h-full rounded-full" style={{ width: `${((idx + (page + 1) / manifest.pages.length) / toc.sections.length) * 100}%`, background: 'linear-gradient(90deg,#1560DC,#3FA2FF)' }} />
-            <span className="absolute -top-1.5 h-4 w-4 -translate-x-1/2 rounded-full border-[3px] border-bright bg-white" style={{ left: `${((idx + (page + 1) / manifest.pages.length) / toc.sections.length) * 100}%` }} />
+            <div className="h-full rounded-full" style={{ width: `${((idx + (base + 1) / manifest.pages.length) / toc.sections.length) * 100}%`, background: 'linear-gradient(90deg,#1560DC,#3FA2FF)' }} />
+            <span className="absolute -top-1.5 h-4 w-4 -translate-x-1/2 rounded-full border-[3px] border-bright bg-white" style={{ left: `${((idx + (base + 1) / manifest.pages.length) / toc.sections.length) * 100}%` }} />
           </div>
-          <span className="flex-1 text-center md:hidden">{Math.min(page, manifest.pages.length - 1) + 1} / {manifest.pages.length} · {pct} %</span>
+          <span className="flex-1 text-center md:hidden">{base + 1} / {manifest.pages.length} · {pct} %</span>
           <span className="hidden lg:inline">Lecture protégée · position synchronisée</span>
           <button onClick={next} className="grid h-11 w-11 place-items-center rounded-full bg-blue text-white md:hidden" aria-label="Page suivante"><Icon name="angle-small-right" /></button>
         </div>
       )}
+    </div>
+  )
+}
+
+/** Une page (ou deux, en livre ouvert), centrée dans la zone de lecture. */
+function PageLayer({ v, spread, hidden, drag = 0, className = '', label, onDone }: { v: View; spread: boolean; hidden: boolean; drag?: number; className?: string; label?: string; onDone?: () => void }) {
+  const two = spread && v.srcs.length > 1
+  return (
+    <div className={`pointer-events-none absolute inset-0 flex items-center justify-center p-3 md:p-9 ${className}`} onAnimationEnd={onDone} aria-hidden={!label}
+      style={{ transform: drag ? `translateX(${drag}px) rotate(${drag / 90}deg)` : undefined, transition: drag ? 'none' : 'transform .28s cubic-bezier(.2,.8,.2,1)' }}>
+      <div className={`relative flex h-full max-h-full items-center justify-center transition-[filter] duration-300 ${hidden ? 'blur-2xl' : ''}`}>
+        {v.srcs.map((src, i) => (
+          <img key={src} src={src} alt={i === 0 ? label ?? '' : ''} draggable={false}
+            className={`h-auto max-h-full w-auto object-contain shadow-[0_40px_80px_-40px_rgba(4,28,92,.45)] ${two ? (i === 0 ? 'max-w-[50%] rounded-l-[14px]' : 'max-w-[50%] rounded-r-[14px]') : 'max-w-full rounded-[14px]'}`} />
+        ))}
+        {/* Pli central du livre ouvert */}
+        {two && <span className="absolute inset-y-0 left-1/2 w-10 -translate-x-1/2" style={{ background: 'linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.10) 45%,rgba(0,0,0,.16) 50%,rgba(0,0,0,.10) 55%,rgba(0,0,0,0))' }} />}
+      </div>
     </div>
   )
 }

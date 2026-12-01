@@ -117,12 +117,12 @@ export default function AdminLayout() {
     { to: '/admin/blog', label: 'Contenu', icon: 'document' },
   ]
   return (
-    <div className="min-h-screen bg-[var(--bg)] md:grid md:grid-cols-[240px_1fr]">
-      <aside className="sticky top-0 hidden h-screen md:block">{sidebar}</aside>
-      <div className="min-w-0 pb-24 md:pb-0">
+    <div className="min-h-screen bg-[var(--bg)] lg:grid lg:grid-cols-[240px_1fr]">
+      <aside className="sticky top-0 hidden h-screen lg:block">{sidebar}</aside>
+      <div className="min-w-0 pb-24 lg:pb-0">
         <main className="px-4 py-5 md:px-9 md:py-8"><Outlet /></main>
       </div>
-      <nav className="fixed inset-x-3 bottom-3 z-40 flex justify-around rounded-2xl bg-[var(--card)] p-1.5 text-[12px] shadow-[0_10px_20px_-14px_rgba(4,28,92,.5)] md:hidden" aria-label="Navigation mobile">
+      <nav className="fixed inset-x-3 bottom-3 z-40 flex justify-around rounded-2xl bg-[var(--card)] p-1.5 text-[12px] shadow-[0_10px_20px_-14px_rgba(4,28,92,.5)] lg:hidden" aria-label="Navigation mobile">
         {tabs.map((t) => (
           <NavLink key={t.to} to={t.to} end={t.end}
             className={({ isActive }) => `flex flex-col items-center gap-1 rounded-xl px-3.5 py-2.5 ${isActive ? 'bg-blue font-semibold text-white' : 'text-muted'}`}>
@@ -134,7 +134,7 @@ export default function AdminLayout() {
         </button>
       </nav>
       {more && (
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button className="absolute inset-0 bg-ink/50" onClick={() => setMore(false)} aria-label="Fermer" />
           <div className="absolute inset-y-0 left-0 w-[260px]">{sidebar}</div>
         </div>

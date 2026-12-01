@@ -126,10 +126,10 @@ export default function Dashboard() {
       {/* Raccourcis, comme sur les CMS : les gestes les plus fréquents en un clic. */}
       <nav aria-label="Actions rapides" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {QUICK.map(([icon, t, sub, to]) => (
-          <Link key={to} to={to} className="group card flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:ring-2 hover:ring-blue-tint">
+          <Link key={to} to={to} className="group card flex items-center gap-2.5 p-3 transition sm:gap-3 sm:p-3.5 hover:-translate-y-0.5 hover:ring-2 hover:ring-blue-tint">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-paper text-[17px] text-blue transition group-hover:bg-blue group-hover:text-white"><Icon name={icon} /></span>
-            <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{t}</b><span className="block truncate text-[12.5px] text-muted">{sub}</span></span>
-            <Icon name="plus" className="text-faint group-hover:text-blue" />
+            <span className="min-w-0 flex-1"><b className="block text-[13.5px] leading-tight sm:truncate sm:text-[14px]">{t}</b><span className="hidden truncate text-[12.5px] text-muted sm:block">{sub}</span></span>
+            <Icon name="plus" className="hidden text-faint group-hover:text-blue sm:inline" />
           </Link>
         ))}
       </nav>
@@ -162,7 +162,7 @@ export default function Dashboard() {
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           <Panel title={`Évolution par ${monthly ? 'mois' : 'jour'}`} action={
-            <div className="seg !bg-paper !p-1 !text-[13px]" role="tablist" aria-label="Indicateur affiché">
+            <div className="seg !flex max-w-full overflow-x-auto !bg-paper !p-1 !text-[13px] [scrollbar-width:none] [&>button]:shrink-0 [&>button]:whitespace-nowrap" role="tablist" aria-label="Indicateur affiché">
               {METRICS.map(([key, l]) => <button key={key} role="tab" aria-selected={m[0] === key} onClick={() => setMetric(key)} className="!px-3 !py-1.5">{l}</button>)}
             </div>}>
             <LineChart label={`${m[1]} par ${monthly ? 'mois' : 'jour'}, comparé à la période précédente`} labels={labels} fullLabels={fulls} format={m[2]} height={280}
