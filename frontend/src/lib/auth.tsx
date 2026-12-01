@@ -49,6 +49,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh()
   }, [refresh])
 
+  // Présence : un signe de vie par minute tant que l'onglet est visible, pour « En ligne maintenant » dans le Studio.
+  useEffect(() => {
+    if (!user) return
+    const beat = () => { if (document.visibilityState === 'visible') get('/api/auth/me/').catch(() => {}) }
+    const t = setInterval(beat, 60_000)
+    document.addEventListener('visibilitychange', beat)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', beat) }
+  }, [user])
+
   const login = async (email: string, password: string) => {
     const r = await post<{ user: User; otp_required: boolean; closed_devices?: { label: string; last_seen_at: string }[] }>('/api/auth/login/', { email, password })
     setUser(r.user)

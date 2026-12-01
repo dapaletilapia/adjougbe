@@ -7,6 +7,7 @@ import { dateTime, fcfa, shortDate } from '../lib/format'
 import { useApi } from '../lib/hooks'
 import { useToast } from '../lib/toast'
 import { AdminPage, Confirm, FilterSelect, ListToolbar, Pager, Panel, StatusChip, TableWrap, Tabs, useList } from './kit'
+import { LiveDot, OnlineList, useOnline } from './Online'
 
 const ROLES: [string, string][] = [['reader', 'Lecteur'], ['admin', 'Administrateur'], ['editor', 'Éditeur / community manager'], ['accountant', 'Comptable'], ['assistant', 'Assistant']]
 
@@ -19,6 +20,16 @@ function userStatus(u: any): [string, string] {
   return ['Actif', 'chip-ok']
 }
 
+function OnlinePanel() {
+  const online = useOnline()
+  return (
+    <Panel title={<span className="flex items-center gap-2.5"><LiveDot /> En ligne maintenant <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[12.5px] font-bold text-[#15803D]">{online?.count ?? '…'}</span></span>}
+      action={online && <span className="text-[12.5px] text-muted">Actifs ces {online.window_minutes} dernières minutes · {online.today} lecteur{online.today > 1 ? 's' : ''} aujourd'hui · mis à jour toutes les 30 s</span>}>
+      <OnlineList data={online} />
+    </Panel>
+  )
+}
+
 export function UsersList() {
   const list = useList('/api/backoffice/users/')
   const qs = list.params.toString()
@@ -28,6 +39,7 @@ export function UsersList() {
         <ListToolbar list={list} placeholder="Nom, e-mail, téléphone…" />
         <button className="btn btn-ghost !min-h-[42px]" onClick={() => download(`/api/backoffice/users/export/?${qs}&format=csv`, 'utilisateurs.csv')}>Exporter</button>
       </>}>
+      <OnlinePanel />
       <div className="flex flex-wrap gap-2">
         <FilterSelect list={list} name="role" label="Tous les rôles" options={ROLES} />
         <FilterSelect list={list} name="is_blocked" label="Tous les comptes" options={[['true', 'Bloqués'], ['false', 'Actifs']]} />

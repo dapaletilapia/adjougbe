@@ -75,6 +75,11 @@ def hit(request):
         path = path.rstrip("/")
     if not ua or BOTS.search(ua) or not PUBLIC.match(path) or request.META.get("HTTP_DNT") == "1" or not _exists(path):
         return Response(status=204)
+    # Lecteur connecté : on retient sa page courante pour « En ligne maintenant » dans le Studio.
+    dj = getattr(request, "_request", request)
+    if getattr(dj, "user", None) is not None and dj.user.is_authenticated and dj.session.session_key:
+        from apps.accounts.models import DeviceSession
+        DeviceSession.objects.filter(session_key=dj.session.session_key).update(last_path=path, last_seen_at=timezone.now())
     today = timezone.localdate()
     key = hashlib.sha256(f"{settings.SECRET_KEY}|{today}|{client_ip(request)}|{ua}".encode()).hexdigest()[:32]
     own_host = request.get_host().split(":")[0].lower()

@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ErrorNote, Field, Spinner } from '../components/ui'
+import { ErrorNote, Field, Icon, Spinner } from '../components/ui'
 import { api, del, download, patch, post } from '../lib/api'
 import { dateTime, fcfa } from '../lib/format'
 import { useApi } from '../lib/hooks'
 import { TrainingPoster } from '../components/TrainingPoster'
 import { useToast } from '../lib/toast'
-import { AdminPage, Confirm, Drawer, ImageDrop, Panel, TableWrap, ToggleRow, toFormData, useEditor } from './kit'
+import { AdminPage, Affix, ChoiceCards, Confirm, Counter, Drawer, FormSection, ImageDrop, Panel, SaveBar, TableWrap, ToggleRow, toFormData, useEditor } from './kit'
 
 const STATUS_LABEL: Record<string, string> = { upcoming: 'À venir', open: 'Inscriptions ouvertes', full: 'Complet', done: 'Terminé', cancelled: 'Annulée' }
 
@@ -171,18 +171,29 @@ function SessionPanel({ session: s, onEditSession, onChanged }: { session: any; 
 
 /** Édition d'une liste de lignes (objectifs) ou de paires (programme, FAQ, témoignages). */
 function ListEditor({ label, items, onChange, keys }: { label: string; items: any[]; onChange: (v: any[]) => void; keys?: [string, string][] }) {
+  const upd = (i: number, val: any) => onChange(items.map((x, j) => (j === i ? val : x)))
+  const move = (i: number, d: number) => { const n = [...items]; [n[i], n[i + d]] = [n[i + d], n[i]]; onChange(n) }
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-1 text-sm font-medium">{label}</legend>
+    <fieldset className="grid content-start gap-2.5">
+      <legend className="mb-1.5 flex w-full items-center justify-between text-[14px] font-semibold">{label}<span className="text-[12.5px] font-normal text-muted">{items.length || 'Aucune'} ligne{items.length > 1 ? 's' : ''}</span></legend>
       {items.map((it, i) => (
-        <div key={i} className="flex gap-2">
-          {keys ? keys.map(([k, ph]) => (
-            <input key={k} className="input" placeholder={ph} value={it[k] ?? ''} onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />
-          )) : <input className="input" value={it} onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />}
-          <button type="button" className="px-2 text-muted" aria-label="Retirer" onClick={() => onChange(items.filter((_, j) => j !== i))}>×</button>
+        <div key={i} className="group flex gap-2.5 rounded-xl border border-line bg-[var(--card)] p-2.5">
+          <span className="mt-2.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-blue-tint text-[12px] font-bold text-blue">{i + 1}</span>
+          <div className="grid min-w-0 flex-1 gap-2">
+            {keys ? keys.map(([k, ph], n) => (n === 1 && (k === 'a' || k === 'detail' || k === 'text')) || (n === 0 && k === 'text')
+              ? <textarea key={k} className="input !min-h-[64px]" rows={2} placeholder={ph} value={it[k] ?? ''} onChange={(e) => upd(i, { ...it, [k]: e.target.value })} />
+              : <input key={k} className={`input ${n === 0 ? 'font-medium' : ''}`} placeholder={ph} value={it[k] ?? ''} onChange={(e) => upd(i, { ...it, [k]: e.target.value })} />)
+              : <input className="input" value={it} placeholder={`${label.replace(/s$/, '')} ${i + 1}`} onChange={(e) => upd(i, e.target.value)} />}
+          </div>
+          <div className="flex shrink-0 flex-col gap-1 opacity-60 transition group-hover:opacity-100">
+            <button type="button" className="grid h-7 w-7 place-items-center rounded-lg hover:bg-paper disabled:opacity-30" disabled={i === 0} aria-label="Monter" onClick={() => move(i, -1)}><Icon name="arrow-small-up" /></button>
+            <button type="button" className="grid h-7 w-7 place-items-center rounded-lg hover:bg-paper disabled:opacity-30" disabled={i === items.length - 1} aria-label="Descendre" onClick={() => move(i, 1)}><Icon name="arrow-small-down" /></button>
+            <button type="button" className="grid h-7 w-7 place-items-center rounded-lg text-danger hover:bg-[#FEE2E2]" aria-label="Retirer" onClick={() => onChange(items.filter((_, j) => j !== i))}><Icon name="trash" /></button>
+          </div>
         </div>
       ))}
-      <button type="button" className="link justify-self-start text-sm" onClick={() => onChange([...items, keys ? Object.fromEntries(keys.map(([k]) => [k, ''])) : ''])}>Ajouter une ligne</button>
+      <button type="button" className="flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-[#cdd2db] py-2.5 text-[14px] font-semibold text-blue transition hover:border-blue hover:bg-blue-tint/40"
+        onClick={() => onChange([...items, keys ? Object.fromEntries(keys.map(([k]) => [k, ''])) : ''])}><Icon name="plus" /> Ajouter</button>
     </fieldset>
   )
 }
@@ -200,76 +211,82 @@ function TrainingForm({ training }: { training: any }) {
     const saved = v.id ? await patch(`/api/backoffice/trainings/${v.id}/`, body) : await post('/api/backoffice/trainings/', body)
     if (cover) await api(`/api/backoffice/trainings/${saved.id}/`, { method: 'PATCH', body: toFormData({ cover }) })
     toast('Formation enregistrée.')
+    setCover(null)
+    ed.markSaved()
     if (!v.id) nav(`/admin/formations/${saved.id}`, { replace: true })
   }).catch(() => {})
+  const setPoster = (f: File) => { setCover(f); setPreview((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f) }) }
   return (
-    <div className="grid gap-5">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Titre" error={ed.fe('title')}><input className="input" value={v.title} onChange={(e) => ed.set('title', e.target.value)} /></Field>
-        <Field label="Thème"><input className="input" value={v.theme} onChange={(e) => ed.set('theme', e.target.value)} /></Field>
-        <Field label="Format">
-          <select className="input" value={v.format} onChange={(e) => ed.set('format', e.target.value)}>
-            <option value="online">En ligne en direct</option><option value="onsite">Présentiel</option><option value="recorded">Enregistrée</option>
-          </select>
-        </Field>
-        <Field label="Prix (FCFA, 0 = gratuit)"><input className="input" type="number" value={v.price_xof} onChange={(e) => ed.set('price_xof', Number(e.target.value))} /></Field>
-        <Field label="Durée"><input className="input" placeholder="3 heures" value={v.duration_label} onChange={(e) => ed.set('duration_label', e.target.value)} /></Field>
-        <Field label="Formateur"><input className="input" value={v.trainer} onChange={(e) => ed.set('trainer', e.target.value)} /></Field>
+    <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid min-w-0 content-start gap-8">
+        <FormSection title="L'essentiel" desc="Le titre, le format et le prix, visibles sur la carte de la formation.">
+          <Field label="Titre" error={ed.fe('title')}><input className="input text-[16px] font-semibold" value={v.title} onChange={(e) => ed.set('title', e.target.value)} placeholder="Écrire des punchlines qui claquent" /></Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Thème" optional><input className="input" value={v.theme} onChange={(e) => ed.set('theme', e.target.value)} placeholder="Écriture, leadership…" /></Field>
+            <Field label="Formateur"><input className="input" value={v.trainer} onChange={(e) => ed.set('trainer', e.target.value)} /></Field>
+          </div>
+          <ChoiceCards label="Format" value={v.format} onChange={(k) => ed.set('format', k)} cols="grid-cols-3"
+            options={[{ value: 'online', label: 'En ligne en direct', icon: 'video-camera' }, { value: 'onsite', label: 'Présentiel', icon: 'marker' }, { value: 'recorded', label: 'Enregistrée', icon: 'play-alt' }]} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Prix" hint="0 = gratuite."><Affix after="FCFA"><input className="input" type="number" inputMode="numeric" min={0} step={500} value={v.price_xof} onChange={(e) => ed.set('price_xof', Number(e.target.value))} /></Affix></Field>
+            <Field label="Durée" optional><input className="input" placeholder="3 heures, 2 jours…" value={v.duration_label} onChange={(e) => ed.set('duration_label', e.target.value)} /></Field>
+          </div>
+        </FormSection>
+
+        <FormSection title="Organisation et inscription" desc="Formation d'Adjougbe ou intervention chez un partenaire, et où les participants s'inscrivent.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Rôle d'Adjougbe">
+              <select className="input" value={v.author_role} onChange={(e) => ed.set('author_role', e.target.value)}>
+                <option value="organizer">Organisateur (sa propre formation)</option><option value="speaker">Intervenant (formation d'une autre organisation)</option>
+              </select>
+            </Field>
+            <Field label="Organisation" optional hint="Vide si c'est une formation d'Adjougbe."><input className="input" placeholder="Ex. Institut Leadership Abidjan" value={v.organizer} onChange={(e) => ed.set('organizer', e.target.value)} /></Field>
+          </div>
+          <ChoiceCards label="Où se font les inscriptions ?" value={v.registration_mode} onChange={(k) => ed.set('registration_mode', k)} cols="grid-cols-1 sm:grid-cols-2"
+            options={[{ value: 'site', label: 'Sur le site', icon: 'globe', hint: 'Formulaire, paiement Mobile Money, rappels et attestation gérés ici.' }, { value: 'external', label: "Chez l'organisateur", icon: 'link', hint: 'Le bouton « S’inscrire » ouvre son formulaire.' }]} />
+          {v.registration_mode === 'external' ? (
+            <Field label="Lien du formulaire de l'organisateur" error={ed.fe('external_registration_url')}>
+              <Affix before={<Icon name="link" />}><input className="input" type="url" inputMode="url" placeholder="https://…" value={v.external_registration_url} onChange={(e) => ed.set('external_registration_url', e.target.value.trim())} /></Affix>
+            </Field>
+          ) : (
+            <Field label="Formulaire d'inscription" optional hint="Questions posées avant le paiement.">
+              <select className="input" value={v.registration_form_id ?? ''} onChange={(e) => ed.set('registration_form_id', e.target.value ? Number(e.target.value) : null)}>
+                <option value="">Aucun</option>{forms.data?.results.map((f: any) => <option key={f.id} value={f.id}>{f.title}</option>)}
+              </select>
+            </Field>
+          )}
+        </FormSection>
+
+        <FormSection title="Présentation" desc="Le texte de la page de la formation. Laissez une ligne vide entre deux paragraphes.">
+          <div className="field"><span className="flex items-center justify-between">Présentation courte <Counter value={v.summary ?? ''} max={400} /></span>
+            <textarea className="input" rows={3} maxLength={400} value={v.summary} onChange={(e) => ed.set('summary', e.target.value)} placeholder="En deux phrases : ce que l'on apprend et pour qui." /></div>
+          <Field label="Pourquoi cette formation" optional hint="D'où elle vient, ce qu'elle change."><textarea className="input" rows={6} value={v.context ?? ''} onChange={(e) => ed.set('context', e.target.value)} /></Field>
+          <Field label="Public cible" optional><textarea className="input !min-h-[76px]" rows={2} value={v.audience} onChange={(e) => ed.set('audience', e.target.value)} placeholder="Créateurs de contenu, entrepreneurs, enseignants…" /></Field>
+        </FormSection>
+
+        <FormSection title="Contenu détaillé" desc="Objectifs, programme, questions fréquentes et témoignages : chaque ligne devient un bloc de la page.">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <ListEditor label="Objectifs" items={v.objectives} onChange={(x) => ed.set('objectives', x)} />
+            <ListEditor label="Programme" items={v.program} onChange={(x) => ed.set('program', x)} keys={[['title', 'Module'], ['detail', 'Détail']]} />
+            <ListEditor label="Questions fréquentes" items={v.faq} onChange={(x) => ed.set('faq', x)} keys={[['q', 'Question'], ['a', 'Réponse']]} />
+            <ListEditor label="Témoignages" items={v.testimonials} onChange={(x) => ed.set('testimonials', x)} keys={[['text', 'Témoignage'], ['author', 'Auteur']]} />
+          </div>
+        </FormSection>
+        <ErrorNote error={ed.err} />
+        <SaveBar dirty={ed.dirty || !!cover || !v.id} busy={ed.busy} onSave={save} onReset={() => { ed.reset(); setCover(null); setPreview(null) }} label={v.id ? 'Enregistrer' : 'Créer la formation'} />
       </div>
-      <fieldset className="grid gap-4 rounded-2xl bg-paper p-5">
-        <legend className="sr-only">Organisation et inscription</legend>
-        <b className="text-[15px]">Organisation et inscription</b>
-        <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Rôle d'Adjougbe">
-            <select className="input !bg-[var(--card)]" value={v.author_role} onChange={(e) => ed.set('author_role', e.target.value)}>
-              <option value="organizer">Organisateur (sa propre formation)</option><option value="speaker">Intervenant (formation d'une autre organisation)</option>
-            </select>
-          </Field>
-          <Field label="Organisation" hint="Laisser vide si c'est une formation d'Adjougbe."><input className="input !bg-[var(--card)]" placeholder="Ex. Institut Leadership Abidjan" value={v.organizer} onChange={(e) => ed.set('organizer', e.target.value)} /></Field>
-        </div>
-        <div className="grid gap-2">
-          <span className="text-sm font-medium">Où se font les inscriptions ?</span>
-          {[['site', 'Sur le site', 'Formulaire, paiement Mobile Money, rappels et attestation gérés ici.'], ['external', "Chez l'organisateur", 'Le bouton « S\u2019inscrire » ouvre le formulaire de l\u2019organisateur.']].map(([k, l, d]) => (
-            <label key={k} className={`flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] bg-[var(--card)] p-3.5 ${v.registration_mode === k ? 'border-blue' : 'border-line'}`}>
-              <input type="radio" name="registration_mode" className="mt-1 accent-blue" checked={v.registration_mode === k} onChange={() => ed.set('registration_mode', k)} />
-              <span><b className="block text-sm">{l}</b><span className="text-[13.5px] text-muted">{d}</span></span>
-            </label>
-          ))}
-        </div>
-        {v.registration_mode === 'external' ? (
-          <Field label="Lien du formulaire de l'organisateur" error={ed.fe('external_registration_url')} hint="Adresse complète, commençant par https://">
-            <input className="input !bg-[var(--card)]" type="url" inputMode="url" placeholder="https://" value={v.external_registration_url} onChange={(e) => ed.set('external_registration_url', e.target.value.trim())} />
-          </Field>
-        ) : (
-          <Field label="Formulaire d'inscription" hint="Questions posées avant le paiement (facultatif).">
-            <select className="input !bg-[var(--card)]" value={v.registration_form_id ?? ''} onChange={(e) => ed.set('registration_form_id', e.target.value ? Number(e.target.value) : null)}>
-              <option value="">Aucun</option>{forms.data?.results.map((f: any) => <option key={f.id} value={f.id}>{f.title}</option>)}
-            </select>
-          </Field>
-        )}
-      </fieldset>
-      <div className="grid items-start gap-4 md:grid-cols-[220px_1fr]">
-        <div className="overflow-hidden rounded-xl ring-1 ring-line">
-          <TrainingPoster t={{ ...v, cover: preview ?? v.cover }} className="aspect-[4/5]" />
-        </div>
-        <Field label="Affiche ou bannière de la formation" hint="Visible sur la miniature et en haut de la page. Portrait ou paysage, JPG ou PNG.">
-          <ImageDrop file={cover} onFile={(f) => { setCover(f); setPreview((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f) }) }} onClear={cover ? () => { setCover(null); setPreview(null) } : undefined} aspect="h-[200px]" label={v.cover ? "Remplacer l'affiche" : "Ajouter l'affiche"} />
-        </Field>
-      </div>
-      <Field label="Présentation"><textarea className="input" value={v.summary} onChange={(e) => ed.set('summary', e.target.value)} /></Field>
-      <Field label="Contexte" hint="Pourquoi cette formation existe, d'où elle vient, ce qu'elle change. Laissez une ligne vide entre deux paragraphes.">
-        <textarea className="input" rows={6} value={v.context ?? ''} onChange={(e) => ed.set('context', e.target.value)} />
-      </Field>
-      <Field label="Public cible"><textarea className="input" rows={2} value={v.audience} onChange={(e) => ed.set('audience', e.target.value)} /></Field>
-      <div className="grid gap-6 md:grid-cols-2">
-        <ListEditor label="Objectifs" items={v.objectives} onChange={(x) => ed.set('objectives', x)} />
-        <ListEditor label="Programme" items={v.program} onChange={(x) => ed.set('program', x)} keys={[['title', 'Module'], ['detail', 'Détail']]} />
-        <ListEditor label="Questions fréquentes" items={v.faq} onChange={(x) => ed.set('faq', x)} keys={[['q', 'Question'], ['a', 'Réponse']]} />
-        <ListEditor label="Témoignages" items={v.testimonials} onChange={(x) => ed.set('testimonials', x)} keys={[['text', 'Témoignage'], ['author', 'Auteur']]} />
-      </div>
-      <div className="rounded-xl bg-paper px-4"><ToggleRow label="Publiée sur le site" checked={v.is_published} onChange={(x) => ed.set('is_published', x)} /></div>
-      <ErrorNote error={ed.err} />
-      <button className="btn btn-primary justify-self-start" onClick={save} disabled={ed.busy}>Enregistrer</button>
+
+      <aside className="grid content-start gap-5 xl:sticky xl:top-6 xl:self-start">
+        <section className="card grid gap-3 p-5">
+          <h2 className="text-[15px] font-semibold">Publication</h2>
+          <ToggleRow label="Publiée sur le site" hint="Visible dans la liste des formations." checked={v.is_published} onChange={(x) => ed.set('is_published', x)} />
+        </section>
+        <section className="card grid gap-4 p-5">
+          <h2 className="text-[15px] font-semibold">Affiche</h2>
+          <div className="overflow-hidden rounded-xl ring-1 ring-line"><TrainingPoster t={{ ...v, cover: preview ?? v.cover }} className="aspect-[4/5]" /></div>
+          <ImageDrop file={cover} onFile={setPoster} onClear={cover ? () => { setCover(null); setPreview(null) } : undefined} aspect="h-[110px]" label={v.cover ? "Remplacer l'affiche" : "Ajouter l'affiche"} hint="Portrait ou paysage, JPG ou PNG." />
+        </section>
+      </aside>
     </div>
   )
 }
@@ -289,10 +306,10 @@ function SessionForm({ session, onDone }: { session: any; onDone: () => void }) 
     <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-3"><Field label="Début" error={ed.fe('starts_at')}>{dt('starts_at')}</Field><Field label="Fin" error={ed.fe('ends_at')}>{dt('ends_at')}</Field></div>
       <Field label="Adresse (présentiel)"><input className="input" value={v.location} onChange={(e) => ed.set('location', e.target.value)} /></Field>
-      <Field label="Lien Zoom, Meet ou WhatsApp" hint="Envoyé uniquement aux inscrits confirmés." error={ed.fe('meeting_link')}><input className="input" type="url" value={v.meeting_link} onChange={(e) => ed.set('meeting_link', e.target.value)} /></Field>
+      <Field label="Lien Zoom, Meet ou WhatsApp" optional hint="Envoyé uniquement aux inscrits confirmés." error={ed.fe('meeting_link')}><Affix before={<Icon name="link" />}><input className="input" type="url" inputMode="url" placeholder="https://…" value={v.meeting_link} onChange={(e) => ed.set('meeting_link', e.target.value)} /></Affix></Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Nombre de places"><input className="input" type="number" value={v.capacity} onChange={(e) => ed.set('capacity', Number(e.target.value))} /></Field>
-        <Field label="Prix spécifique (FCFA)" hint="Vide = prix de la formation."><input className="input" type="number" value={v.price_xof ?? ''} onChange={(e) => ed.set('price_xof', e.target.value === '' ? null : Number(e.target.value))} /></Field>
+        <Field label="Nombre de places"><Affix after="places"><input className="input" type="number" inputMode="numeric" min={1} value={v.capacity} onChange={(e) => ed.set('capacity', Number(e.target.value))} /></Affix></Field>
+        <Field label="Prix spécifique" optional hint="Vide = prix de la formation."><Affix after="FCFA"><input className="input" type="number" inputMode="numeric" min={0} value={v.price_xof ?? ''} onChange={(e) => ed.set('price_xof', e.target.value === '' ? null : Number(e.target.value))} /></Affix></Field>
       </div>
       <div className="rounded-xl bg-paper px-4"><ToggleRow label="Inscriptions ouvertes" checked={v.registrations_open} onChange={(x) => ed.set('registrations_open', x)} /></div>
       <div className="rounded-xl bg-paper px-4"><ToggleRow label="Session annulée" checked={v.is_cancelled} onChange={(x) => ed.set('is_cancelled', x)} /></div>

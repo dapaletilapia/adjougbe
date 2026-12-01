@@ -46,13 +46,13 @@ export function ErrorNote({ error }: { error: unknown }) {
   return <p className="rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{(error as Error).message}</p>
 }
 
-export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
+export function Field({ label, error, hint, optional, children }: { label: string; error?: string; hint?: string; optional?: boolean; children: ReactNode }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span>{label}{optional && <span className="opt">facultatif</span>}</span>
       {children}
       {hint && !error && <small>{hint}</small>}
-      {error && <span className="err">{error}</span>}
+      {error && <span className="err" role="alert"><Icon name="exclamation" />{error}</span>}
     </label>
   )
 }

@@ -176,7 +176,12 @@ export function useEditor<T extends Record<string, any>>(initial: T) {
     try { return await fn() } catch (e) { setErr(e as ApiError); throw e } finally { setBusy(false) }
   }
   const fe = (k: string) => err?.field?.(k)
-  return { v, set, setV, err, fe, busy, run }
+  // Modifications non enregistrées : comparaison avec la dernière version enregistrée.
+  const [base, setBase] = useState(() => JSON.stringify(initial))
+  const dirty = JSON.stringify(v) !== base
+  const markSaved = (next: T = v) => { setBase(JSON.stringify(next)); setV(next) }
+  const reset = () => { setV(JSON.parse(base)); setErr(null) }
+  return { v, set, setV, err, fe, busy, run, dirty, markSaved, reset }
 }
 
 /** Convertit un objet en FormData (envoi de fichiers). */
@@ -326,4 +331,63 @@ export function SideSection({ title, icon, children, action }: { title: string; 
 export function Counter({ value, max }: { value: string; max: number }) {
   const n = value?.length ?? 0
   return <span className={`text-[12px] tabular-nums ${n > max * 0.9 ? 'text-orange' : 'text-faint'}`}>{n} / {max}</span>
+}
+
+/** Champ avec unité collée (FCFA, €, %, https://), comme dans les CMS de vente. */
+export function Affix({ before, after, children }: { before?: ReactNode; after?: ReactNode; children: ReactNode }) {
+  return <span className="affix">{before && <span className="unit">{before}</span>}{children}{after && <span className="unit">{after}</span>}</span>
+}
+
+const SWATCHES = ['#7A4A1F', '#1B2D4F', '#9C3B1E', '#2F68B7', '#0E0F13', '#FF6B29', '#15803D', '#6D28D9']
+
+/** Couleur : pastilles proposées, pipette du système et code hexadécimal modifiable. */
+export function ColorField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [txt, setTxt] = useState(value)
+  useEffect(() => setTxt(value), [value])
+  return (
+    <div className="grid gap-2.5">
+      <div className="flex flex-wrap gap-2">
+        {SWATCHES.map((c) => (
+          <button key={c} type="button" onClick={() => onChange(c)} aria-label={`Couleur ${c}`} aria-pressed={value.toLowerCase() === c.toLowerCase()}
+            className={`h-8 w-8 rounded-full ring-offset-2 transition ${value.toLowerCase() === c.toLowerCase() ? 'ring-2 ring-blue' : 'ring-1 ring-black/10 hover:scale-110'}`} style={{ background: c }} />
+        ))}
+      </div>
+      <div className="affix">
+        <label className="unit cursor-pointer !px-2" title="Choisir une couleur">
+          <span className="block h-7 w-7 rounded-lg ring-1 ring-black/10" style={{ background: value }} />
+          <input type="color" className="sr-only" value={value} onChange={(e) => onChange(e.target.value)} />
+        </label>
+        <input className="input font-mono uppercase" value={txt} maxLength={7} aria-label="Code couleur"
+          onChange={(e) => { setTxt(e.target.value); if (/^#[0-9a-f]{6}$/i.test(e.target.value)) onChange(e.target.value) }} />
+      </div>
+    </div>
+  )
+}
+
+/** Section de formulaire : titre et explication à gauche, champs à droite sur grand écran (style Shopify). */
+export function FormSection({ title, desc, children, aside = true }: { title: string; desc?: ReactNode; children: ReactNode; aside?: boolean }) {
+  return (
+    <section className={`grid gap-4 ${aside ? '2xl:grid-cols-[240px_minmax(0,1fr)] 2xl:gap-8' : ''}`}>
+      <div>
+        <h2 className="text-[16px] font-semibold">{title}</h2>
+        {desc && <p className="mt-1 text-[13.5px] leading-relaxed text-muted">{desc}</p>}
+      </div>
+      <div className="card grid gap-5 p-5 md:p-6">{children}</div>
+    </section>
+  )
+}
+
+/** Barre d'enregistrement collée en bas : visible dès qu'il y a des modifications, comme sur Shopify ou WordPress. */
+export function SaveBar({ dirty, busy, onSave, onReset, label = 'Enregistrer' }: { dirty: boolean; busy: boolean; onSave: () => void; onReset?: () => void; label?: string }) {
+  return (
+    <div className={`sticky bottom-20 z-20 mt-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 shadow-[0_20px_40px_-18px_rgba(4,28,92,.55)] transition lg:bottom-4 ${dirty ? 'bg-ink text-white' : 'bg-[var(--card)] ring-1 ring-line'}`}>
+      <span className="flex items-center gap-2 text-[14px]">
+        {dirty ? <><span className="h-2 w-2 rounded-full bg-orange" /> Modifications non enregistrées</> : <><Icon name="check-circle" className="text-ok" /> Tout est enregistré</>}
+      </span>
+      <span className="flex gap-2">
+        {dirty && onReset && <button type="button" className="btn btn-sm border border-white/25 text-white hover:bg-white/10" onClick={onReset} disabled={busy}>Annuler</button>}
+        <button type="button" className="btn btn-primary btn-sm" onClick={onSave} disabled={busy || !dirty}>{busy ? 'Enregistrement…' : label}</button>
+      </span>
+    </div>
+  )
 }

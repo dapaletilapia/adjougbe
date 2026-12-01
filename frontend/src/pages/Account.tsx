@@ -160,10 +160,9 @@ function Profile() {
         </div>
 
         <section className="card grid gap-3 p-6 md:p-7 xl:col-span-2">
-          <CardHead icon="shield-check" title="Sécurité et données" sub="Votre mot de passe, vos données personnelles et votre compte." />
-          <div className="mt-2 grid gap-3 lg:grid-cols-3">
+          <CardHead icon="shield-check" title="Sécurité et données" sub="Votre mot de passe et votre compte." />
+          <div className="mt-2 grid gap-3 md:grid-cols-2">
             <ActionRow icon="key" title="Modifier mon mot de passe" sub="Recommandé tous les six mois" open={pwOpen} onClick={() => { setPwOpen(!pwOpen); setDelOpen(false) }} />
-            <ActionRow icon="download" title="Exporter mes données" sub="Un fichier avec tout ce que nous savons de vous" onClick={() => download('/api/auth/export/', 'mes-donnees-adjougbe.json')} />
             {!user.deletion_requested_at && <ActionRow danger icon="trash" title="Supprimer mon compte" sub="Demande traitée sous 30 jours" open={delOpen} onClick={() => { setDelOpen(!delOpen); setPwOpen(false) }} />}
           </div>
           {pwOpen && (

@@ -26,4 +26,5 @@ class DeviceSessionMiddleware:
                 if now - last > 60:
                     request.session["last_activity"] = now
                     known.update(last_seen_at=timezone.now())
+                    type(user).objects.filter(pk=user.pk).update(last_seen_at=timezone.now())
         return self.get_response(request)

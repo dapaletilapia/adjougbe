@@ -7,6 +7,7 @@ import { useApi } from '../lib/hooks'
 import { useToast } from '../lib/toast'
 import { AdminPage, Panel, StatusChip } from './kit'
 import { BarList, DataTable, LineChart, SegmentBar, Sparkline } from './charts'
+import { LiveDot, OnlineList, useOnline } from './Online'
 import { nf } from '../lib/format'
 
 const RANGES: [string, string][] = [['7', '7 jours'], ['30', '30 jours'], ['90', '90 jours'], ['365', '12 mois']]
@@ -36,6 +37,7 @@ function Kpi({ label, value, now, prev, spark, sub, hero = false }: { label: str
 export default function Dashboard() {
   const [range, setRange] = useState('30')
   const [metric, setMetric] = useState('revenue')
+  const online = useOnline()
   const { data: d, loading, reload } = useApi('/api/backoffice/dashboard/')
   const { data: a, loading: aLoading } = useApi(`/api/backoffice/analytics/?range=${range}`)
   const { user } = useAuth()
@@ -191,6 +193,79 @@ export default function Dashboard() {
           </Panel>
         </div>
 
+        {/* Lecture : quand, combien, jusqu'où */}
+        {a.reading && (
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <Panel title="Quand vos lecteurs lisent" action={a.reading.best_slot && <span className="chip chip-blue">Pic : {a.reading.best_slot.day} {a.reading.best_slot.hour} h</span>}>
+              <Heatmap grid={a.reading.heatmap} days={a.reading.weekdays} />
+              <p className="mt-4 text-[13px] leading-relaxed text-muted">
+                {a.reading.best_slot
+                  ? <>Pages lues par jour et par heure. Programmez la punchline du jour un peu avant le pic (<b className="text-ink">{a.reading.best_slot.day} vers {Math.max(0, a.reading.best_slot.hour - 1)} h</b>) : elle sera en tête au moment où l'on vous lit.</>
+                  : 'La carte se remplira dès les premières lectures de la période.'}
+              </p>
+            </Panel>
+            <Panel title="Engagement de lecture">
+              <div className="grid grid-cols-2 gap-4">
+                <div><div className="text-[13px] text-muted">Pages lues</div><div className="text-[26px] leading-tight font-bold">{nf.format(a.reading.pages.value)}</div><Delta now={a.reading.pages.value} prev={a.reading.pages.prev} /></div>
+                <div><div className="text-[13px] text-muted">Lecteurs actifs</div><div className="text-[26px] leading-tight font-bold">{nf.format(a.reading.readers.value)}</div><Delta now={a.reading.readers.value} prev={a.reading.readers.prev} /></div>
+              </div>
+              <div className="mt-4 rounded-xl bg-paper p-3.5 text-[13px]"><b className="text-[18px]">{String(a.reading.pages_per_reader).replace('.', ',')}</b> <span className="text-muted">pages lues en moyenne par lecteur actif</span></div>
+              <p className="mt-4 mb-2 border-t border-line pt-4 text-[12.5px] font-semibold tracking-[.06em] text-muted uppercase">Les plus lues</p>
+              <BarList format={(n) => `${nf.format(n)} p.`} empty="Aucune lecture sur la période." rows={a.reading.works.filter((w: any) => w.pages).slice(0, 4).map((w: any) => ({ key: String(w.id), label: w.title, value: w.pages, hint: `${w.readers} lecteur${w.readers > 1 ? 's' : ''}` }))} />
+            </Panel>
+          </div>
+        )}
+
+        <div className={`grid gap-4 ${finance ? 'xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]' : ''}`}>
+          {a.reading && (
+            <Panel title="Lecture par œuvre" action={<span className="text-[12.5px] text-muted">Depuis le lancement pour la progression</span>}>
+              <div className="-mx-1 overflow-x-auto">
+                <table className="table min-w-[560px]">
+                  <thead><tr><th>Œuvre</th><th className="text-right">Lecteurs</th><th className="text-right">Pages lues</th><th className="text-right">Commencée</th><th className="text-right">Terminée</th><th className="w-[28%]">Progression moyenne</th></tr></thead>
+                  <tbody>
+                    {a.reading.works.map((w: any) => (
+                      <tr key={w.id}>
+                        <td className="min-w-[190px] font-semibold">{w.title}</td>
+                        <td className="text-right tabular-nums">{nf.format(w.readers)}</td>
+                        <td className="text-right tabular-nums">{nf.format(w.pages)}</td>
+                        <td className="text-right tabular-nums">{nf.format(w.started)}</td>
+                        <td className="text-right tabular-nums">{nf.format(w.finished)}{w.started ? <span className="ml-1 text-[12px] text-muted">({Math.round((w.finished / w.started) * 100)} %)</span> : null}</td>
+                        <td>
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-paper"><div className="h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${w.avg_progress}%` }} /></div>
+                            <span className="w-10 text-right text-[12.5px] tabular-nums">{w.avg_progress} %</span>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-[12.5px] leading-relaxed text-muted">Une œuvre souvent commencée mais peu terminée mérite un coup d'œil : rythme, longueur des séries, moment où l'on décroche.</p>
+            </Panel>
+          )}
+          {finance && a.commerce && (
+            <Panel title="Paiements">
+              <div className="flex items-end gap-4">
+                <div>
+                  <div className="text-[13px] text-muted">Paiements réussis</div>
+                  <div className="text-[30px] leading-tight font-bold">{a.commerce.success_rate === null ? '—' : `${a.commerce.success_rate} %`}</div>
+                </div>
+                <div className="pb-1.5 text-[12.5px] text-muted">{nf.format(a.commerce.attempts)} tentative{a.commerce.attempts > 1 ? 's' : ''} · {nf.format(a.commerce.failed)} échec{a.commerce.failed > 1 ? 's' : ''} · {nf.format(a.commerce.abandoned)} abandon{a.commerce.abandoned > 1 ? 's' : ''}</div>
+              </div>
+              {a.commerce.methods.length > 0 && (
+                <div className="mt-4"><SegmentBar label="Chiffre d'affaires par moyen de paiement" parts={a.commerce.methods.map((x: any, i: number) => ({ key: x.key, label: `${x.label} · ${nf.format(x.revenue)} F`, value: x.revenue, color: ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', '#8B5CF6', '#94A3B8'][i % 5] }))} /></div>
+              )}
+              <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4 text-[13.5px]">
+                <div><dt className="text-muted">Par acheteur</dt><dd className="text-[19px] font-bold">{nf.format(a.commerce.revenue_per_buyer)} F</dd></div>
+                <div><dt className="text-muted">Clients fidèles</dt><dd className="text-[19px] font-bold">{a.commerce.buyers ? Math.round((a.commerce.repeat_buyers / a.commerce.buyers) * 100) : 0} %</dd><dd className="text-[12px] text-muted">ont acheté plus d'une fois</dd></div>
+              </dl>
+              <p className="mt-5 mb-2 border-t border-line pt-4 text-[12.5px] font-semibold tracking-[.06em] text-muted uppercase">Villes des acheteurs</p>
+              <BarList format={(n) => nf.format(n)} color="var(--chart-2)" empty="Aucun acheteur sur la période." rows={a.commerce.cities.map((c: any) => ({ key: c.label, label: c.label, value: c.buyers }))} />
+            </Panel>
+          )}
+        </div>
+
         <div className={`grid gap-4 ${finance ? 'xl:grid-cols-3' : 'xl:grid-cols-2'}`}>
           {finance && (
             <Panel title="Meilleures ventes">
@@ -231,6 +306,10 @@ export default function Dashboard() {
           </Panel>
         )}
         <div className="grid content-start gap-4">
+          <Panel title={<span className="flex items-center gap-2.5"><LiveDot /> En ligne maintenant <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[12.5px] font-bold text-[#15803D]">{online?.count ?? '…'}</span></span>}
+            action={<Link to="/admin/utilisateurs" className="text-[14px] font-semibold text-blue">Tout voir</Link>}>
+            <OnlineList data={online} limit={5} compact />
+          </Panel>
           <Panel title="Prochaines sessions" action={<Link to="/admin/formations" className="text-[14px] font-semibold text-blue">Formations</Link>}>
             {d.upcoming_sessions?.length ? (
               <ul className="grid gap-3.5">
@@ -292,6 +371,33 @@ function NewMenu() {
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Carte de chaleur jour × heure : plus la case est foncée, plus on lit à ce moment-là. */
+function Heatmap({ grid, days }: { grid: number[][]; days: string[] }) {
+  const max = Math.max(1, ...grid.flat())
+  return (
+    <div className="overflow-x-auto">
+      <div className="min-w-[560px]">
+        <div className="grid grid-cols-[36px_repeat(24,minmax(0,1fr))] gap-[3px]" role="img" aria-label="Pages lues par jour de la semaine et par heure">
+          {grid.map((row, d) => (
+            <div key={d} className="contents">
+              <span className="self-center text-[11.5px] text-muted">{days[d]}</span>
+              {row.map((v, h) => (
+                <span key={h} title={`${days[d]} ${h} h : ${v} page${v > 1 ? 's' : ''}`} className="aspect-square rounded-[4px]"
+                  style={{ background: v ? `color-mix(in srgb, var(--chart-1) ${Math.round(18 + (v / max) * 82)}%, transparent)` : 'var(--color-paper)' }} />
+              ))}
+            </div>
+          ))}
+          <span />
+          {Array.from({ length: 24 }, (_, h) => <span key={h} className="text-center text-[10.5px] text-faint">{h % 3 === 0 ? `${h}h` : ''}</span>)}
+        </div>
+        <div className="mt-3 flex items-center justify-end gap-2 text-[11.5px] text-muted">
+          Moins {[0.18, 0.4, 0.6, 0.8, 1].map((o) => <span key={o} className="h-3 w-3 rounded-[3px]" style={{ background: `color-mix(in srgb, var(--chart-1) ${o * 100}%, transparent)` }} />)} Plus
+        </div>
+      </div>
     </div>
   )
 }

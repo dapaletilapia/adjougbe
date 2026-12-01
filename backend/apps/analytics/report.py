@@ -151,6 +151,9 @@ def build(rng: str, finance: bool) -> dict:
             {"key": "buyers", "label": "Acheteurs", "value": now_stats["buyers"]},
         ],
     }
+    data["reading"] = _reading(*window(start, end), *window(pstart, pend))
+    if finance:
+        data["commerce"] = _commerce(*window(start, end))
     if finance:
         lo, hi = window(start, end)
         items = (OrderItem.objects.filter(order__status=Order.Status.PAID, order__paid_at__range=(lo, hi))
@@ -164,3 +167,64 @@ def build(rng: str, finance: bool) -> dict:
             row.pop("revenue")
             row.pop("orders")
     return data
+
+
+WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
+
+
+def _reading(lo, hi, plo, phi) -> dict:
+    """Engagement de lecture : quand on lit, combien, et quelles œuvres sont lues jusqu'au bout."""
+    from apps.reader.models import ReadingLog, ReadingProgress
+    logs = ReadingLog.objects.filter(created_at__range=(lo, hi))
+    prev_logs = ReadingLog.objects.filter(created_at__range=(plo, phi))
+    tz = timezone.get_current_timezone()
+    grid = [[0] * 24 for _ in range(7)]
+    for ts in logs.values_list("created_at", flat=True).iterator():
+        t = ts.astimezone(tz)
+        grid[t.weekday()][t.hour] += 1
+    best = max(((d, h) for d in range(7) for h in range(24)), key=lambda x: grid[x[0]][x[1]])
+    readers = logs.values("user").distinct().count()
+    works = []
+    for w in Work.objects.filter(status__in=["published", "preorder"]).annotate(n_sections=Count("sections")):
+        wl = logs.filter(work=w)
+        progress = list(ReadingProgress.objects.filter(work=w).values_list("sections_read", flat=True))
+        finished = sum(1 for sr in progress if w.n_sections and len(sr or []) >= w.n_sections)
+        avg = round(100 * sum(min(len(sr or []), w.n_sections) for sr in progress) / (len(progress) * w.n_sections)) if progress and w.n_sections else 0
+        works.append({"id": w.pk, "title": w.title, "pages": wl.count(), "readers": wl.values("user").distinct().count(),
+                      "started": len(progress), "finished": finished, "avg_progress": avg})
+    works.sort(key=lambda x: (-x["pages"], -x["started"]))
+    total = logs.count()
+    return {
+        "pages": {"value": total, "prev": prev_logs.count()},
+        "readers": {"value": readers, "prev": prev_logs.values("user").distinct().count()},
+        "pages_per_reader": round(total / readers, 1) if readers else 0,
+        "heatmap": grid, "weekdays": WEEKDAYS,
+        "best_slot": {"day": WEEKDAYS[best[0]], "hour": best[1]} if total else None,
+        "works": works,
+    }
+
+
+def _commerce(lo, hi) -> dict:
+    """Paiements : moyens utilisés, taux de réussite, fidélité et villes des acheteurs."""
+    from apps.shop.models import PaymentMethod
+    created = Order.objects.filter(created_at__range=(lo, hi)).exclude(payment_method__in=["free", "manual"])
+    paid = Order.objects.filter(status=Order.Status.PAID, paid_at__range=(lo, hi))
+    labels = dict(PaymentMethod.choices)
+    methods = [{"key": r["payment_method"] or "autre", "label": labels.get(r["payment_method"], "Autre"), "orders": r["n"], "revenue": r["t"] or 0}
+               for r in paid.exclude(payment_method__in=["free", "manual"]).values("payment_method").annotate(n=Count("id"), t=Sum("total")).order_by("-t")]
+    attempts = created.exclude(status=Order.Status.CANCELLED).count()
+    ok = created.filter(status=Order.Status.PAID).count()
+    buyers = paid.values("user").distinct().count()
+    repeat = (Order.objects.filter(status=Order.Status.PAID, user__in=paid.values("user")).values("user")
+              .annotate(n=Count("id")).filter(n__gt=1).count())
+    cities = [{"label": r["user__city"] or "Non renseignée", "buyers": r["n"]}
+              for r in paid.values("user__city").annotate(n=Count("user", distinct=True)).order_by("-n")[:6]]
+    return {
+        "methods": methods,
+        "success_rate": round(100 * ok / attempts) if attempts else None,
+        "attempts": attempts, "failed": created.filter(status=Order.Status.FAILED).count(),
+        "abandoned": created.filter(status=Order.Status.PENDING).count(),
+        "buyers": buyers, "repeat_buyers": repeat,
+        "revenue_per_buyer": round((paid.aggregate(t=Sum("total"))["t"] or 0) / buyers) if buyers else 0,
+        "cities": cities,
+    }

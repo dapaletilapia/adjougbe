@@ -126,16 +126,37 @@ h1, h2, h3, h4 { line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; }
   .shadow-orange { box-shadow: 0 14px 28px -10px rgba(255,107,41,.9); }
   .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-faint); }
 
-  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
-  .field > span { font-size: .9rem; font-weight: 600; }
-  .field small { color: var(--color-muted); font-size: .8rem; }
+  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+  .field > span:first-child { font-size: .875rem; font-weight: 600; color: var(--color-ink-soft, #2b2f3a); }
+  html[data-theme="dark"] .field > span:first-child { color: #e6e8ee; }
+  .field small { color: var(--color-muted); font-size: .8rem; line-height: 1.45; }
+  .field .opt { margin-left: .35rem; font-weight: 400; color: var(--color-faint); font-size: .8rem; }
+  .field .err { display: flex; align-items: center; gap: .35rem; color: var(--color-danger); font-size: .8rem; font-weight: 500; }
   .input {
-    width: 100%; min-height: 50px; padding: .7rem .95rem; border-radius: 12px;
-    border: 1.5px solid #e3e6ec; background: var(--card); color: var(--fg); font: inherit;
-    transition: border-color .15s, box-shadow .15s;
+    width: 100%; min-height: 48px; padding: .68rem .9rem; border-radius: 12px;
+    border: 1px solid #d9dde5; background: var(--card); color: var(--fg); font: inherit; font-size: 15px; line-height: 1.4;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+    transition: border-color .15s, box-shadow .15s, background-color .15s;
   }
-  .input::placeholder { color: #a3a8b3; }
-  .input:hover { border-color: #cdd2db; }
+  .input:hover { border-color: #bfc5d0; }
+  .input:disabled, .input[readonly] { background: var(--color-paper); color: var(--color-muted); cursor: not-allowed; box-shadow: none; }
+  /* Erreur : bordure et halo rouges dès que le champ porte un message d'erreur. */
+  .input[aria-invalid="true"], .field:has(> .err) .input { border-color: var(--color-danger); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-danger) 12%, transparent); }
+  /* Autoremplissage du navigateur : pas de fond jaune. */
+  .input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px var(--card) inset; -webkit-text-fill-color: var(--fg); }
+  /* Nombres : pas de flèches minuscules ; dates : icône discrète. */
+  .input[type="number"] { -moz-appearance: textfield; font-variant-numeric: tabular-nums; }
+  .input[type="number"]::-webkit-inner-spin-button, .input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .input::-webkit-calendar-picker-indicator { opacity: .45; cursor: pointer; }
+  .input::-webkit-calendar-picker-indicator:hover { opacity: .9; }
+  .input[type="file"] { padding: .45rem; cursor: pointer; }
+  .input[type="file"]::file-selector-button { margin-right: .8rem; padding: .5rem .9rem; border: 0; border-radius: 9px; background: var(--color-blue-tint); color: var(--color-blue); font: inherit; font-weight: 600; cursor: pointer; }
+  /* Champ avec unité (FCFA, €, %) ou préfixe (https://) collé au champ. */
+  .affix { display: flex; align-items: stretch; border: 1px solid #d9dde5; border-radius: 12px; background: var(--card); overflow: hidden; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); transition: border-color .15s, box-shadow .15s; }
+  .affix:hover { border-color: #bfc5d0; }
+  .affix:focus-within { border-color: var(--color-blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-blue) 16%, transparent); }
+  .affix > .input { border: 0; box-shadow: none !important; border-radius: 0; min-width: 0; }
+  .affix > .unit { display: grid; place-items: center; padding: 0 .9rem; background: var(--color-paper); color: var(--color-muted); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
   .input:focus { outline: none; border-color: var(--color-blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-blue) 16%, transparent); }
   html[data-theme="dark"] .input { border-color: #2b2f38; }
   /* Champ avec icône à gauche : <span class="input-icon"><i/>…<input class="input"/></span> */

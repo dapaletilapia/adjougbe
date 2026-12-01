@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ErrorNote, Field, Icon, WorkCover } from '../components/ui'
+import { ErrorNote, Field, Icon, Spinner, WorkCover } from '../components/ui'
 import { ApiError, post } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useApi, useTitle } from '../lib/hooks'
@@ -44,8 +44,8 @@ function PasswordInput({ value, onChange, autoComplete }: { value: string; onCha
   return (
     <div className="input-icon">
       <Icon name="lock" />
-      <input className="input pr-20" type={show ? 'text' : 'password'} autoComplete={autoComplete} required value={value} onChange={(e) => onChange(e.target.value)} />
-      <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-3 -translate-y-1/2 text-[14px] text-faint hover:text-ink">{show ? 'Masquer' : 'Afficher'}</button>
+      <input className="input pr-12" type={show ? 'text' : 'password'} autoComplete={autoComplete} required value={value} onChange={(e) => onChange(e.target.value)} />
+      <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} className="absolute top-1/2 right-2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-faint hover:bg-paper hover:text-ink"><Icon name={show ? 'eye-crossed' : 'eye'} /></button>
     </div>
   )
 }
@@ -81,13 +81,13 @@ export function Login() {
     <Shell title="Bon retour" sub="Connectez-vous pour reprendre votre lecture">
       <form onSubmit={submit} className="grid gap-4">
         {params.get('nouveau') && !error && <p className="rounded-[10px] bg-[#DCFCE7] px-3.5 py-3 text-[14px] text-ok-dark" role="status">Mot de passe modifié. Connectez-vous avec le nouveau.</p>}
-        {error ? <p className="rounded-[10px] bg-[#FFEDE4] px-3.5 py-3 text-[14px] text-danger" role="alert">{(error as Error).message}</p> : null}
-        <Field label="E-mail"><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        {error ? <p className="flex items-start gap-2.5 rounded-xl border border-[#FBCFB8] bg-[#FFF4EE] px-3.5 py-3 text-[14px] text-danger" role="alert"><Icon name="exclamation" className="mt-0.5" />{(error as Error).message}</p> : null}
+        <Field label="E-mail"><span className="input-icon"><Icon name="envelope" /><input className="input" type="email" inputMode="email" autoComplete="email" autoFocus required placeholder="vous@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} /></span></Field>
         <label className="field">
           <span className="flex justify-between">Mot de passe<Link to="/mot-de-passe" className="font-medium text-blue">Oublié ?</Link></span>
           <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" />
         </label>
-        <button className="btn btn-blue !py-3.5 shadow-[0_14px_28px_-12px_rgba(47,104,183,.8)]" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
+        <button className="btn btn-blue !py-3.5 shadow-[0_14px_28px_-12px_rgba(47,104,183,.8)]" disabled={busy}>{busy ? <><Spinner /> Connexion…</> : 'Se connecter'}</button>
       </form>
       <p className="text-center text-sm">Nouveau ici ? <Link to={`/inscription${next ? `?suivant=${encodeURIComponent(next)}` : ''}`} className="font-semibold text-orange">Créer un compte</Link></p>
     </Shell>
@@ -246,7 +246,7 @@ export function ForgotPassword() {
       <Link to="/connexion" className="-mt-2 text-center text-[14px] text-muted">← Retour à la connexion</Link>
       <div className="kicker text-center">Étape 1</div>
       <form onSubmit={async (e) => { e.preventDefault(); await post('/api/auth/password-reset/', { email }); setSent(true) }} className="grid gap-4">
-        <Field label="E-mail"><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="E-mail"><span className="input-icon"><Icon name="envelope" /><input className="input" type="email" inputMode="email" autoComplete="email" autoFocus required placeholder="vous@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} /></span></Field>
         <button className="btn btn-primary !py-3.5">Envoyer le lien</button>
         {sent && <p className="rounded-[10px] bg-[#DCFCE7] px-3.5 py-3 text-[14px] text-ok-dark" role="status">✓ Si un compte existe, un e-mail vient d'être envoyé.</p>}
       </form>

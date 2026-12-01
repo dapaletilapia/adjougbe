@@ -5,7 +5,7 @@ import { api, del, patch, post } from '../lib/api'
 import { fcfa } from '../lib/format'
 import { useApi } from '../lib/hooks'
 import { useToast } from '../lib/toast'
-import { AdminPage, Confirm, Drawer, ImageDrop, TableWrap, Tabs, ToggleRow, toFormData, useEditor } from './kit'
+import { AdminPage, Affix, ChoiceCards, ColorField, Confirm, Counter, Drawer, FormSection, ImageDrop, SaveBar, TableWrap, Tabs, ToggleRow, toFormData, useEditor } from './kit'
 
 const ACCESS = [['paid', 'Payant'], ['free_form', 'Gratuit avec formulaire'], ['free_account', 'Gratuit avec compte'], ['public', 'Extrait public (sans compte)']]
 const STATUS = [['draft', 'Brouillon'], ['published', 'Publié'], ['preorder', 'Précommande'], ['archived', 'Archivé']]
@@ -134,36 +134,36 @@ function WorkForm({ work, onSaved }: { work: any; onSaved: () => void }) {
     const saved = v.id ? await patch(`/api/backoffice/works/${v.id}/`, body) : await post('/api/backoffice/works/', body)
     if (cover) await api(`/api/backoffice/works/${saved.id}/`, { method: 'PATCH', body: toFormData({ cover }) })
     toast('Œuvre enregistrée.')
+    setCover(null)
+    ed.markSaved()
     if (!v.id) nav(`/admin/oeuvres/${saved.id}`, { replace: true }); else onSaved()
   }).catch(() => {})
   const num = (k: string, val: string) => ed.set(k, val === '' ? null : Number(val))
+  const others = works.data?.results.filter((w: any) => w.id !== v.id) ?? []
+  const promoPct = v.promo_price_xof && v.price_xof ? Math.round(100 - (v.promo_price_xof / v.price_xof) * 100) : 0
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_260px]">
-      <div className="grid gap-5">
-        <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Titre" error={ed.fe('title')}><input className="input" value={v.title} onChange={(e) => ed.set('title', e.target.value)} /></Field>
-          <Field label="Sous-titre"><input className="input" value={v.subtitle} onChange={(e) => ed.set('subtitle', e.target.value)} /></Field>
-          <Field label="Type">
-            <select className="input" value={v.kind} onChange={(e) => ed.set('kind', e.target.value)}>
-              <option value="punchlines">Punchlines (séries)</option><option value="stories">Histoires</option><option value="other">Autre</option>
-            </select>
-          </Field>
-          <Field label="Statut">
-            <select className="input" value={v.status} onChange={(e) => ed.set('status', e.target.value)}>
-              {STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
-          </Field>
-        </div>
-        <Field label="Résumé"><textarea className="input" rows={5} value={v.summary} onChange={(e) => ed.set('summary', e.target.value)} /></Field>
-
-        <fieldset className="card grid gap-4 p-5">
-          <legend className="sr-only">Mode d'accès</legend>
-          <p className="font-semibold">Accès et prix</p>
-          <div className="seg !bg-paper flex-wrap" role="radiogroup" aria-label="Mode d'accès">
-            {ACCESS.map(([k, l]) => (
-              <button type="button" key={k} role="radio" aria-checked={v.access_mode === k} aria-pressed={v.access_mode === k} onClick={() => ed.set('access_mode', k)}>{l}</button>
-            ))}
+    <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid min-w-0 content-start gap-8">
+        <FormSection title="Informations" desc="Ce que les lecteurs voient en premier sur la fiche du livre.">
+          <Field label="Titre" error={ed.fe('title')}><input className="input text-[16px] font-semibold" value={v.title} onChange={(e) => ed.set('title', e.target.value)} placeholder="Les Punchlines — Tome 3" /></Field>
+          <Field label="Sous-titre" optional><input className="input" value={v.subtitle} onChange={(e) => ed.set('subtitle', e.target.value)} placeholder="120 séries pour se relever et oser" /></Field>
+          <div className="field">
+            <span className="flex items-center justify-between">Résumé <Counter value={v.summary ?? ''} max={600} /></span>
+            <textarea className="input" rows={5} maxLength={600} value={v.summary} onChange={(e) => ed.set('summary', e.target.value)} placeholder="Trois à cinq phrases qui donnent envie de lire l'extrait." />
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Type de livre">
+              <select className="input" value={v.kind} onChange={(e) => ed.set('kind', e.target.value)}>
+                <option value="punchlines">Punchlines (séries)</option><option value="stories">Histoires</option><option value="other">Autre</option>
+              </select>
+            </Field>
+            <Field label="Format affiché" hint="Visible sous le prix."><input className="input" value={v.format_label} onChange={(e) => ed.set('format_label', e.target.value)} /></Field>
+          </div>
+        </FormSection>
+
+        <FormSection title="Accès" desc="Qui peut lire, et combien de séries sont offertes en extrait.">
+          <ChoiceCards label="Mode d'accès" value={v.access_mode} onChange={(k) => ed.set('access_mode', k)} cols="grid-cols-2 lg:grid-cols-4"
+            options={ACCESS.map(([k, l]) => ({ value: k, label: l, icon: ACCESS_ICON[k] ?? 'lock' }))} />
           {v.access_mode === 'free_form' && (
             <Field label="Formulaire à remplir avant la lecture" error={ed.fe('access_form_id')}>
               <select className="input" value={v.access_form_id ?? ''} onChange={(e) => ed.set('access_form_id', e.target.value ? Number(e.target.value) : null)}>
@@ -172,50 +172,88 @@ function WorkForm({ work, onSaved }: { work: any; onSaved: () => void }) {
               </select>
             </Field>
           )}
-          <Field label="Nombre de séries / histoires en extrait gratuit"><input className="input max-w-32" type="number" min={0} value={v.free_extract_count} onChange={(e) => num('free_extract_count', e.target.value)} /></Field>
-        </fieldset>
+          <Field label="Extrait gratuit" hint="Lisible sans compte ni paiement. 2 ou 3 séries suffisent à donner envie.">
+            <span className="max-w-[220px]"><Affix after={v.kind === 'punchlines' ? 'séries' : 'histoires'}><input className="input" type="number" inputMode="numeric" min={0} value={v.free_extract_count} onChange={(e) => num('free_extract_count', e.target.value)} /></Affix></span>
+          </Field>
+        </FormSection>
 
         {v.access_mode === 'paid' && (
-          <fieldset className="card grid gap-4 p-5 md:grid-cols-2">
-            <legend className="sr-only">Prix</legend>
-            <Field label="Prix (FCFA)" error={ed.fe('price_xof')}><input className="input" type="number" value={v.price_xof} onChange={(e) => num('price_xof', e.target.value)} /></Field>
-            <Field label="Prix diaspora (€, facultatif)"><input className="input" type="number" step="0.01" value={v.price_eur ?? ''} onChange={(e) => ed.set('price_eur', e.target.value || null)} /></Field>
-            <Field label="Prix promotionnel (FCFA)" hint="Laisser vide s'il n'y a pas de promotion."><input className="input" type="number" value={v.promo_price_xof ?? ''} onChange={(e) => num('promo_price_xof', e.target.value)} /></Field>
-            <Field label="Fin de la promotion" hint="Un compte à rebours s'affiche sur la fiche.">
-              <input className="input" type="datetime-local" value={v.promo_ends_at ? v.promo_ends_at.slice(0, 16) : ''} onChange={(e) => ed.set('promo_ends_at', e.target.value ? new Date(e.target.value).toISOString() : null)} />
-            </Field>
-          </fieldset>
+          <FormSection title="Prix" desc="En francs CFA pour le Mobile Money ; un prix en euros pour la diaspora si vous le souhaitez.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Prix" error={ed.fe('price_xof')}><Affix after="FCFA"><input className="input" type="number" inputMode="numeric" min={0} step={100} value={v.price_xof} onChange={(e) => num('price_xof', e.target.value)} /></Affix></Field>
+              <Field label="Prix diaspora" optional><Affix after="€"><input className="input" type="number" inputMode="decimal" step="0.01" min={0} value={v.price_eur ?? ''} onChange={(e) => ed.set('price_eur', e.target.value || null)} /></Affix></Field>
+            </div>
+            <div className="rounded-2xl bg-paper p-4">
+              <p className="mb-3 flex items-center gap-2 text-[14px] font-semibold"><Icon name="badge-percent" className="text-orange" /> Promotion {promoPct > 0 && <span className="chip chip-orange">−{promoPct} %</span>}</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Prix promotionnel" optional hint="Vide = pas de promotion."><Affix after="FCFA"><input className="input" type="number" inputMode="numeric" min={0} step={100} value={v.promo_price_xof ?? ''} onChange={(e) => num('promo_price_xof', e.target.value)} /></Affix></Field>
+                <Field label="Fin de la promotion" optional hint="Un compte à rebours s'affiche sur la fiche.">
+                  <input className="input" type="datetime-local" value={v.promo_ends_at ? v.promo_ends_at.slice(0, 16) : ''} onChange={(e) => ed.set('promo_ends_at', e.target.value ? new Date(e.target.value).toISOString() : null)} />
+                </Field>
+              </div>
+            </div>
+          </FormSection>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Format affiché"><input className="input" value={v.format_label} onChange={(e) => ed.set('format_label', e.target.value)} /></Field>
-          <Field label="Date de sortie"><input className="input" type="date" value={v.release_date ?? ''} onChange={(e) => ed.set('release_date', e.target.value || null)} /></Field>
-          <Field label="Description pour Google (160 caractères)"><input className="input" maxLength={160} value={v.seo_description} onChange={(e) => ed.set('seo_description', e.target.value)} /></Field>
-          <Field label="Lien du groupe WhatsApp des acheteurs"><input className="input" type="url" value={v.buyers_group_link} onChange={(e) => ed.set('buyers_group_link', e.target.value)} /></Field>
-        </div>
-        <fieldset className="grid gap-2"><legend className="mb-1 text-sm font-medium">Produits liés</legend>
-          <div className="flex flex-wrap gap-3">
-            {works.data?.results.filter((w: any) => w.id !== v.id).map((w: any) => (
-              <label key={w.id} className="flex items-center gap-2">
-                <input type="checkbox" className="accent-orange" checked={v.related_ids.includes(w.id)}
-                  onChange={(e) => ed.set('related_ids', e.target.checked ? [...v.related_ids, w.id] : v.related_ids.filter((x: number) => x !== w.id))} />
-                {w.title}
-              </label>
-            ))}
+        <FormSection title="Partage et référencement" desc="Comment le livre apparaît sur Google et ce que reçoivent les acheteurs.">
+          <div className="field">
+            <span className="flex items-center justify-between">Description pour Google <Counter value={v.seo_description ?? ''} max={160} /></span>
+            <textarea className="input !min-h-[76px]" rows={2} maxLength={160} value={v.seo_description} onChange={(e) => ed.set('seo_description', e.target.value)} placeholder="Une phrase qui résume le livre et donne envie de cliquer." />
+            <div className="mt-1 rounded-xl bg-paper p-3.5">
+              <span className="block truncate text-[12px] text-ok">{window.location.host}/livres/{v.slug || '…'}</span>
+              <b className="mt-0.5 line-clamp-1 block text-[15px] font-medium text-[#1a0dab]">{v.title || 'Titre du livre'} — Adjougbe</b>
+              <span className="mt-0.5 line-clamp-2 block text-[12.5px] text-ink-soft">{v.seo_description || v.summary || 'La description apparaîtra ici.'}</span>
+            </div>
           </div>
-        </fieldset>
-        <div className="rounded-xl bg-paper px-4"><ToggleRow label="Mettre en avant sur l'accueil" hint="L'œuvre apparaît dans le carrousel de la page d'accueil." checked={v.is_featured} onChange={(x) => ed.set('is_featured', x)} /></div>
+          <Field label="Groupe WhatsApp des acheteurs" optional hint="Proposé aux lecteurs juste après l'achat.">
+            <Affix before={<Icon name="link" />}><input className="input" type="url" inputMode="url" value={v.buyers_group_link} onChange={(e) => ed.set('buyers_group_link', e.target.value)} placeholder="https://chat.whatsapp.com/…" /></Affix>
+          </Field>
+          {others.length > 0 && (
+            <fieldset className="field">
+              <span>À lire aussi <span className="opt">affiché sous la fiche</span></span>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {others.map((w: any) => {
+                  const on = v.related_ids.includes(w.id)
+                  return (
+                    <button key={w.id} type="button" aria-pressed={on} onClick={() => ed.set('related_ids', on ? v.related_ids.filter((x: number) => x !== w.id) : [...v.related_ids, w.id])}
+                      className={`flex items-center gap-3 rounded-xl border p-2.5 text-left text-[14px] transition ${on ? 'border-blue bg-blue-tint/50' : 'border-line hover:border-[#bfc5d0]'}`}>
+                      <span className="w-9 shrink-0"><WorkCover work={w} /></span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{w.title}</span>
+                      <span className={`grid h-5 w-5 place-items-center rounded-md border text-[12px] ${on ? 'border-blue bg-blue text-white' : 'border-[#c5cad3]'}`}>{on && <Icon name="check" />}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+          )}
+        </FormSection>
         <ErrorNote error={ed.err} />
-        <button className="btn btn-primary justify-self-start" onClick={save} disabled={ed.busy}>{ed.busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+        <SaveBar dirty={ed.dirty || !!cover || !v.id} busy={ed.busy} onSave={save} onReset={() => { ed.reset(); setCover(null) }} label={v.id ? 'Enregistrer' : 'Créer l’œuvre'} />
       </div>
-      <aside className="grid content-start gap-4">
-        <WorkCover size="md" work={{ ...v, cover: cover ? URL.createObjectURL(cover) : v.cover }} />
-        <div className="field"><span>Couverture</span><ImageDrop url={null} file={cover} onFile={setCover} onClear={cover ? () => setCover(null) : undefined} aspect="h-[132px]" label={v.cover ? 'Remplacer la couverture' : 'Ajouter la couverture'} hint="Format portrait (2:3), 1200 × 1800 px conseillé." /></div>
-        <Field label="Couleur d'accent"><input type="color" className="h-11 w-full rounded-lg" value={v.cover_color} onChange={(e) => ed.set('cover_color', e.target.value)} /></Field>
+
+      <aside className="grid content-start gap-5 xl:sticky xl:top-6 xl:self-start">
+        <section className="card grid gap-4 p-5">
+          <h2 className="text-[15px] font-semibold">Publication</h2>
+          <Field label="Statut">
+            <select className="input" value={v.status} onChange={(e) => ed.set('status', e.target.value)}>
+              {STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </Field>
+          <Field label="Date de sortie" optional><input className="input" type="date" value={v.release_date ?? ''} onChange={(e) => ed.set('release_date', e.target.value || null)} /></Field>
+          <div className="border-t border-line pt-1"><ToggleRow label="En avant sur l'accueil" hint="Dans le carrousel de la page d'accueil." checked={v.is_featured} onChange={(x) => ed.set('is_featured', x)} /></div>
+        </section>
+        <section className="card grid gap-4 p-5">
+          <h2 className="text-[15px] font-semibold">Couverture</h2>
+          <div className="mx-auto w-[150px]"><WorkCover work={{ ...v, cover: cover ? URL.createObjectURL(cover) : v.cover }} /></div>
+          <ImageDrop url={null} file={cover} onFile={setCover} onClear={cover ? () => setCover(null) : undefined} aspect="h-[120px]" label={v.cover ? 'Remplacer la couverture' : 'Ajouter la couverture'} hint="Portrait 2:3, 1200 × 1800 px conseillé." />
+          <div className="field"><span>Couleur d'accent</span><ColorField value={v.cover_color} onChange={(c) => ed.set('cover_color', c)} /><small>Utilisée quand la couverture n'a pas d'image.</small></div>
+        </section>
       </aside>
     </div>
   )
 }
+
+const ACCESS_ICON: Record<string, string> = { paid: 'shopping-cart', free_form: 'document', free_account: 'user', public: 'globe' }
 
 function Sections({ work, onChanged }: { work: any; onChanged: () => void }) {
   const { data, loading, reload } = useApi<any[]>(`/api/backoffice/sections/?work=${work.id}`)

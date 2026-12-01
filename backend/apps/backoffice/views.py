@@ -179,6 +179,51 @@ def dashboard(request):
     return Response(data)
 
 
+ONLINE_MINUTES = 5
+
+
+def _online_users(limit=None):
+    """Lecteurs actifs ces dernières minutes, avec ce qu'ils font : la page lue, sinon la page du site."""
+    from apps.accounts.models import DeviceSession
+    from apps.analytics.report import PAGE_LABELS
+    now = timezone.now()
+    since = now - timedelta(minutes=ONLINE_MINUTES)
+    rows, seen = [], set()
+    for d in DeviceSession.objects.filter(last_seen_at__gte=since).select_related("user").order_by("-last_seen_at"):
+        u = d.user
+        if u.pk in seen or u.is_blocked:
+            continue
+        seen.add(u.pk)
+        # Position réelle (enregistrée à chaque page tournée), pas les pages préchargées par le lecteur.
+        from apps.reader.models import ReadingProgress
+        log = (ReadingProgress.objects.filter(user=u, updated_at__gte=now - timedelta(minutes=10))
+               .select_related("work", "section").order_by("-updated_at").first())
+        if log:
+            unit = "Série" if log.work.kind == "punchlines" else "Histoire"
+            activity = {"kind": "reading", "label": f"Lit « {log.work.title} »", "detail": f"{unit} {log.section.number} · page {log.page + 1}",
+                        "work_slug": log.work.slug}
+        else:
+            path = d.last_path or ""
+            label = PAGE_LABELS.get(path) or (path.split("/")[-1].replace("-", " ").capitalize() if path else "")
+            activity = {"kind": "browsing", "label": f"Sur : {label}" if label else "Sur le site", "detail": path}
+        rows.append({
+            "id": u.pk, "name": u.full_name or u.email, "email": u.email, "city": u.city, "role": u.role,
+            "staff": u.is_staff_role, "device": d.label, "last_seen_at": d.last_seen_at, "since": d.created_at,
+            "activity": activity,
+        })
+    readers = [r for r in rows if not r["staff"]]
+    return {"count": len(readers), "readers": readers[:limit] if limit else readers, "window_minutes": ONLINE_MINUTES,
+            "today": DeviceSession.objects.filter(last_seen_at__gte=timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0),
+                                                  user__role=User.Role.READER).values("user").distinct().count()}
+
+
+@api_view(["GET"])
+@permission_classes([BackofficePermission])
+def online(request):
+    """« En ligne maintenant » : rafraîchi toutes les 30 secondes par le Studio."""
+    return Response(_online_users())
+
+
 @api_view(["GET"])
 @permission_classes([BackofficePermission])
 def analytics(request):

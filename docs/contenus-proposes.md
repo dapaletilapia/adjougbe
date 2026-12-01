@@ -233,7 +233,7 @@ L'équipe d'Adjougbe, et nos prestataires techniques pour les seuls besoins du s
 
 ### 6. Vos droits
 
-Vous pouvez à tout moment consulter, corriger, exporter ou supprimer vos données depuis Mon espace → Profil, et vous désinscrire de la newsletter en un clic. Pour toute autre demande, écrivez à [adresse e-mail]. Vous pouvez aussi saisir l'ARTCI.
+Vous pouvez à tout moment consulter, corriger ou supprimer vos données depuis Mon espace → Profil, et vous désinscrire de la newsletter en un clic. Pour toute autre demande, écrivez à [adresse e-mail]. Vous pouvez aussi saisir l'ARTCI.
 
 ### 7. Cookies
 
